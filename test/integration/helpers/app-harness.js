@@ -138,7 +138,8 @@ export async function generate(options) {
 
 /**
  * Installs a minimal element registry for the status elements, so that banner and key
- * messages can be observed without a browser.
+ * messages can be observed without a browser. Registered click listeners can be fired
+ * through click().
  *
  * @returns {Object<string, Object>} Elements by id.
  */
@@ -146,10 +147,13 @@ export function installStatusElements() {
   const element = () => {
     const classes = new Set(['hidden']);
     const attributes = new Map();
+    const listeners = new Map();
     return {
       textContent: '',
       value: '',
       disabled: false,
+      addEventListener: (name, listener) => listeners.set(name, listener),
+      click: () => listeners.get('click')?.(),
       classList: {
         add: (name) => classes.add(name),
         remove: (name) => classes.delete(name),
@@ -161,7 +165,8 @@ export function installStatusElements() {
     };
   };
   const ids = ['status-banner', 'key-status-text', 'btn-generate-plan', 'plan-spinner',
-    'plan-spinner-text', 'source-advice', 'source-aqi', 'btn-live-aqi'];
+    'plan-spinner-text', 'source-advice', 'source-aqi', 'btn-live-aqi', 'aqi-mode-group',
+    'btn-aqi-mode-live', 'btn-aqi-mode-manual'];
   const registry = Object.fromEntries(ids.map((id) => [id, element()]));
   globalThis.document = { getElementById: (id) => registry[id] ?? null };
   return registry;

@@ -158,6 +158,7 @@ test.describe('manual mode and timed refresh', () => {
 
       await expect(app.sourceAqi).toHaveText('AQI: Manual');
       await expect(app.liveButton).toHaveText('Use live AQI');
+      await app.expectMode('manual');
       await expect(page).not.toHaveURL(/live=1/);
       await page.clock.fastForward(FIFTEEN_MINUTES * 3);
       await app.advance(100);
@@ -194,6 +195,7 @@ test.describe('manual mode and timed refresh', () => {
 
     await app.expectFigures(defaultModel({ city: 'Patna', aqi: liveAqiFor('Patna') }));
     await expect(app.sourceAqi).toContainText('AQI: Live');
+    await app.expectMode('live');
   });
 
   test('live mode refreshes every fifteen minutes and binds the new value everywhere', async ({ app, mocks }) => {
@@ -260,8 +262,86 @@ test.describe('manual mode and timed refresh', () => {
     const model = defaultModel({ city: 'Lahore', aqi: 222, aqiSource: 'manual' });
     await app.open(`#${contextToHashToken(model)}`);
     await expect(app.sourceAqi).toHaveText('AQI: Manual');
+    await app.expectMode('manual');
     await app.expectFigures(model);
     expect(mocks.air.calls).toHaveLength(0);
+  });
+});
+
+test.describe('source toggle', () => {
+  test('What-if keeps the number and Live returns to the feed', async ({ app, page, mocks }) => {
+    await app.open();
+    await app.expectMode('live');
+
+    await app.manualMode.click();
+    await app.expectMode('manual');
+    await expect(app.sourceAqi).toHaveText('AQI: Manual');
+    await expect(app.liveButton).toHaveText('Use live AQI');
+    await expect(page).toHaveURL(/#b=[\w-]+$/);
+    await page.clock.fastForward(FIFTEEN_MINUTES * 3);
+    await app.expectFigures(defaultModel({ aqiSource: 'manual' }));
+    expect(mocks.air.calls).toHaveLength(1);
+
+    mocks.air.next(airReply(20));
+    await app.liveMode.click();
+    await app.expectFigures(defaultModel({ aqi: massConcentrationToAqi(20) }));
+    await app.expectMode('live');
+    await expect(app.sourceAqi).toContainText('AQI: Live');
+    await expect(page).toHaveURL(/&live=1$/);
+    expect(mocks.air.calls).toHaveLength(2);
+  });
+
+  test('choosing the side in use makes no request', async ({ app, page, mocks }) => {
+    await app.open();
+    await app.liveMode.click();
+    await page.waitForLoadState('networkidle');
+    expect(mocks.air.calls).toHaveLength(1);
+
+    await app.aqiSlider.fill('12');
+    const url = page.url();
+    await app.manualMode.click();
+
+    await app.expectMode('manual');
+    await expect(app.heroAqi).toHaveText('12');
+    expect(page.url()).toBe(url);
+    expect(mocks.air.calls).toHaveLength(1);
+  });
+
+  test('a manual shared link shows What-if and Live fetches its city', async ({ app, mocks }) => {
+    await app.open(`#${contextToHashToken(defaultModel({ city: 'Lahore', aqi: 222 }))}`);
+    await app.expectMode('manual');
+
+    await app.liveMode.click();
+
+    await app.expectFigures(defaultModel({ city: 'Lahore', aqi: liveAqiFor('Lahore') }));
+    await app.expectMode('live');
+    expect(mocks.air.calls).toHaveLength(1);
+  });
+
+  test('a live shared link shows Live', async ({ app }) => {
+    await app.open(`#${contextToHashToken(defaultModel({ city: 'Lahore', aqi: 11 }))}&live=1`);
+
+    await app.expectMode('live');
+  });
+
+  test('toggling without a granted permission never asks for the position', async ({ app, context, page, mocks }) => {
+    await context.addInitScript(() => {
+      window.positionCalls = 0;
+      navigator.geolocation.getCurrentPosition = () => { window.positionCalls++; };
+    });
+    await app.open();
+
+    for (let round = 0; round < 2; round++) {
+      await app.manualMode.click();
+      await app.expectMode('manual');
+      await app.liveMode.click();
+      await app.expectMode('live');
+    }
+    await page.waitForLoadState('networkidle');
+
+    expect(await page.evaluate(() => window.positionCalls)).toBe(0);
+    expect(mocks.bigDataCloud.calls).toHaveLength(0);
+    expect(mocks.nominatim.calls).toHaveLength(0);
   });
 });
 
@@ -444,6 +524,7 @@ test.describe('detected location without permission', () => {
     await app.open(`#${contextToHashToken(model)}&live=1`, { awaitLive: false });
 
     await expect(app.sourceAqi).toContainText('Not live · No live feed for this location');
+    await app.expectMode('live', false);
     await app.expectFigures(model);
     await expect(app.citySelect).toHaveValue('Karol Bagh, New Delhi');
     expect(mocks.air.calls).toHaveLength(0);

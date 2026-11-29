@@ -320,6 +320,24 @@ test.describe('live reading races', () => {
     await app.expectAdvice(model);
   });
 
+  test('What-if chosen while a live reading is pending wins', async ({ app, mocks }) => {
+    await app.open();
+    await app.activate();
+    const pending = mocks.air.hold(airReply(pm25ForCity('Lahore')));
+    await app.citySelect.selectOption('Lahore');
+    await expect.poll(() => mocks.air.calls.length).toBe(2);
+    await app.expectMode('live', false);
+    await app.manualMode.click();
+    await pending.release();
+    await app.refill();
+
+    const model = defaultModel({ city: 'Lahore', aqiSource: 'manual' });
+    await expect(app.sourceAqi).toHaveText('AQI: Manual');
+    await app.expectMode('manual');
+    await app.expectFigures(model);
+    await app.expectAdvice(model);
+  });
+
   test('a persona chosen while a live reading is pending wins', async ({ app, mocks }) => {
     await app.open();
     const pending = mocks.air.hold(airReply(300));

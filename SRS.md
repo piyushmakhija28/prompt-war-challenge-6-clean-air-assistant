@@ -3,7 +3,7 @@
 
 **Document Identifier:** SRS-PW-CHALLENGE-6-V1.0  
 **Standard:** IEEE 29148-2018 Standard for Software Requirements Engineering  
-**Version:** 1.3.0  
+**Version:** 1.4.0  
 **Status:** Approved by Anti-Hallucination Gate 2  
 **Target Platform:** Google Gemini API / Pure Web Runtime  
 
@@ -46,6 +46,7 @@ CleanAir Guardian ingests real-time localized environmental data (AQI, PM2.5, PM
 - **FR-18 (Choice Impact):** The system SHALL change the estimated impact when the indoor air hack, cooking, heating, commute, housing or vulnerability choices change it in the exposure model, and SHALL explain for each choice what switching would change. Priority: High. Source: GitHub Issue #15. Added: 2026-11-28.
 - **FR-19 (Tailored Offline Advice):** The system SHALL vary on-device routines and advisories by air quality band, vulnerability, housing, cooking, heating, commute and hack, and SHALL NOT advise sealing windows or wearing an N95 on a clean-air day. Priority: High. Source: GitHub Issue #15. Added: 2026-11-28.
 - **FR-20 (Choice Insights):** The system SHALL tell Gemini whether each choice can be improved and SHALL show only per-choice insights that pass validation. Priority: High. Source: GitHub Issue #15. Added: 2026-11-28.
+- **FR-21 (AQI Source Toggle):** The system SHALL show whether the AQI follows the live feed or a what-if value through a two-button control that exposes its pressed side, SHALL let the user switch between them without requesting the device position, SHALL keep the number on screen when switching to what-if, and SHALL mark the live side as pending while no live value is on screen. Priority: High. Source: GitHub Issue #16. Added: 2026-11-29.
 
 ### 3.2 Non-Functional Requirements (NFR-01 to NFR-10)
 - **NFR-01 (Latency):** Sub-15ms offline execution; sub-1.8s Gemini Flash latency. *Details in [docs/02-hld.md](docs/02-hld.md).*
@@ -102,6 +103,9 @@ For the exhaustive engineering specifications, reference the authoritative docum
 - **AC-18:** Changing the hack, fuel, heating or commute changes at least one impact figure or explanation, and no sealing advice is offered while solid fuel burns indoors.
 - **AC-19:** At AQI 30 the offline plan contains no sealing or N95 advice, and changing a household input changes the plan.
 - **AC-20:** An insight that states a figure, contains markup or a link, or names an unknown choice is not shown.
+- **AC-21:** Choosing What-if keeps the value, reads "AQI: Manual" and discards any reading still loading; choosing Live fetches the selected location; choosing the side in use makes no request; the toggle makes no position request; Live has a dashed outline while no live value is on screen.
+- **AC-13 (Updated 2026-11-29):** The slider, number box, personas and manual links press What-if; choosing a location and live links press Live. A pasted live link is not labelled live until a reading arrives, and for a place without a feed it keeps saying there is no live feed.
+- **AC-17 (Updated 2026-11-29):** Following an in-page anchor such as the skip link keeps the household profile and its shareable address.
 
 ## 6. Out of Scope
 
@@ -117,3 +121,4 @@ For the exhaustive engineering specifications, reference the authoritative docum
 | 2026-11-28 | 1.2.0 | Live data binding, live AQI, resilience, scenario testing | Added FR-13 to FR-17, NFR-11 to NFR-13 and AC-13 to AC-17 | Done |
 | 2026-11-28 | 1.2.1 | Fix known limitations (#14) | Updated AC-13 and AC-15; revised protection score curve, keyboard tabs and served files | Done |
 | 2026-11-28 | 1.3.0 | Make choices drive impact and advice (#15) | Added FR-18 to FR-20, NFR-14 and AC-18 to AC-20; updated NFR-03; removed unused modules | Done |
+| 2026-11-29 | 1.4.0 | AQI source toggle and shared link fixes (#16, #17) | Added FR-21 and AC-21; updated AC-13 and AC-17; fixed skip link reset | Done |

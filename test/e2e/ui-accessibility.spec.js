@@ -4,7 +4,9 @@
  * @module test/e2e/ui-accessibility
  */
 
-import { test, expect, FAKE_KEY, defaultModel, tagFor, errorReply, quotaReply } from './fixtures.js';
+import {
+  test, expect, FAKE_KEY, defaultModel, personaModel, tagFor, errorReply, quotaReply
+} from './fixtures.js';
 
 /**
  * Lists visible controls and panels that stick out of the viewport, and the document width.
@@ -200,6 +202,33 @@ test.describe('keyboard operation', () => {
     expect(await page.evaluate(() => Boolean(document.activeElement.closest('main')))).toBe(true);
   });
 
+  test('the skip link keeps a household that differs from the default', async ({ app, page, mocks }) => {
+    await app.open();
+    await app.persona('rajesh');
+    await app.choose('commute', 'private_car');
+    const model = { ...personaModel('rajesh'), commuteMode: 'private_car' };
+    await app.expectFigures(model);
+    const shared = page.url();
+    await page.getByRole('link', { name: 'Skip to main content' }).focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+
+    expect(await page.evaluate(() => Boolean(document.activeElement.closest('main')))).toBe(true);
+    await expect(page).toHaveURL(shared);
+    await expect(app.sourceAqi).toHaveText('AQI: Manual');
+    await expect(app.citySelect).toHaveValue('Lahore');
+    await app.expectFigures(model);
+    await page.reload();
+    await app.expectFigures(model);
+    expect(mocks.air.calls).toHaveLength(1);
+  });
+
+  test('opening the address of the skip link starts the live feed', async ({ app }) => {
+    await app.open('#app', { awaitLive: true });
+
+    await app.expectFigures(defaultModel());
+  });
+
   test('every control is reachable with the Tab key', async ({ app, page }) => {
     await app.open();
     const reached = new Set();
@@ -209,6 +238,7 @@ test.describe('keyboard operation', () => {
     }
     for (const key of [
       'ananya', 'rajesh', 'vikram', 'ramesh', 'input-city', 'btn-detect-location', 'input-aqi-number',
+      'btn-aqi-mode-live', 'btn-aqi-mode-manual',
       'input-aqi-slider', 'btn-live-aqi', 'input-time-slider', 'select-housing-type', 'radio-cooking',
       'radio-heating', 'radio-commute', 'input-commute-km', 'btn-generate-plan', 'btn-copy-advisory',
       'btn-toggle-lang', 'btn-copy-link', 'btn-print-protocol', 'input-gemini-key', 'btn-save-key',
@@ -217,6 +247,42 @@ test.describe('keyboard operation', () => {
     ]) {
       expect([...reached], key).toContain(key);
     }
+  });
+
+  test('the AQI source toggle works with Enter and Space and exposes the pressed side', async ({ app, page }) => {
+    await app.open();
+    await expect(page.getByRole('group', { name: 'AQI source' })).toBeVisible();
+    await app.expectMode('live');
+    await tabTo(page, app.manualMode);
+    await expect(app.manualMode).toHaveCSS('outline-style', 'solid');
+    await expect(app.manualMode).toHaveCSS('outline-width', '2px');
+    await expect(app.manualMode).toHaveCSS('outline-offset', '3px');
+
+    await page.keyboard.press('Enter');
+    await app.expectMode('manual');
+    await expect(app.manualMode).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(app.liveMode).toBeFocused();
+    await page.keyboard.press('Space');
+
+    await app.expectMode('live');
+    await expect(app.liveMode).toBeEnabled();
+    await expect(app.manualMode).toBeEnabled();
+    await expect(app.liveMode).toHaveAccessibleDescription(/^AQI: Live/);
+    await expect(app.aqiSlider).toHaveAccessibleDescription(
+      'Moving the slider or typing switches to What-if. Choosing a location switches to Live.'
+    );
+  });
+
+  test('forced colours keep the pressed side and print hides the toggle', async ({ app, page }) => {
+    await app.open();
+    await page.emulateMedia({ forcedColors: 'active' });
+    await expect(app.liveMode).toHaveCSS('forced-color-adjust', 'none');
+    await expect(app.manualMode).toHaveCSS('forced-color-adjust', 'auto');
+
+    await page.emulateMedia({ forcedColors: 'none', media: 'print' });
+    await expect(app.modeGroup).toBeHidden();
+    await expect(page.locator('#aqi-mode-hint')).toBeHidden();
   });
 
   test('the hack tabs follow the arrow, Home and End keys with one tab stop', async ({ app, page }) => {
@@ -312,11 +378,24 @@ test.describe('mobile layout', () => {
     await expectFits(page);
   });
 
+  test('@mobile a 320 pixel wide screen fits while Live has no value', async ({ app, page, mocks }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    mocks.air.always({ status: 500, json: {} });
+    await app.open('', { awaitLive: false });
+    await expect(app.sourceAqi).toContainText('Not live');
+
+    await app.expectMode('live', false);
+    await expect(app.liveMode).toHaveCSS('border-top-style', 'dashed');
+    await expect(app.liveMode).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expectFits(page);
+  });
+
   test('@mobile key controls are large enough to touch', async ({ app, page }) => {
     await app.open();
     for (const selector of [
       '#input-city', '#btn-detect-location', '#input-aqi-slider', '#btn-live-aqi', '#input-time-slider',
       '#select-housing-type', '#input-commute-km', '#btn-generate-plan', '#btn-toggle-lang',
+      '#btn-aqi-mode-live', '#btn-aqi-mode-manual',
       '#btn-copy-link', '#input-gemini-key', '.radio-chip-label', '.checkbox-label', '.btn-persona',
       '.hack-tab-btn'
     ]) {

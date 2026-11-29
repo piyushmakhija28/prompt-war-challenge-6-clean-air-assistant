@@ -4,7 +4,7 @@
  * Conforms to Level 2.2 Docstrings-Only documentation governance.
  */
 
-const CACHE_NAME = 'cleanair-guardian-v1.5';
+const CACHE_NAME = 'cleanair-guardian-v1.6';
 
 const STATIC_ASSETS = [
   './',

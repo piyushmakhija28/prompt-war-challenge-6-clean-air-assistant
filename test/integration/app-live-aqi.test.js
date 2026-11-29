@@ -9,9 +9,10 @@ import assert from 'node:assert/strict';
 
 import {
   state, liveAqi, applyManualAqi, describeAqiSource, describeAdviceSource, schedulePlanGeneration,
-  ADVICE_DEBOUNCE_MS
+  initApp, selectAqiMode, ADVICE_DEBOUNCE_MS
 } from '../../src/js/app.js';
 import { LIVE_AQI_REFRESH_MS, LIVE_AQI_TIMEOUT_MS } from '../../src/js/live-aqi.js';
+import { contextToHashToken } from '../../src/js/state-codec.js';
 import { GEMINI_MODELS_CASCADE } from '../../src/js/gemini-service.js';
 import { computeImpact, massConcentrationToAqi } from '../../src/js/impact-calculator.js';
 import { METRO_BASIN_COORDINATES } from '../../src/js/config.js';
@@ -425,5 +426,343 @@ describe('supersede', () => {
 
     assert.equal(state.aqiNotice, '');
     assert.equal(state.aqiSource, 'live');
+  });
+});
+
+/**
+ * Boots the application over a minimal window, so that the listeners it registers can be
+ * fired.
+ *
+ * @param {Object} [options] - Boot options.
+ * @param {string} [options.hash] - Address hash at startup.
+ * @returns {Promise<{elements: Object, paste: Function}>} Status elements, including the
+ *   main content anchor, and an action that pastes a hash into the open tab.
+ */
+async function boot({ hash = '' } = {}) {
+  const elements = installStatusElements();
+  elements.app = {};
+  Object.assign(globalThis.document, { querySelector: () => null, querySelectorAll: () => [] });
+  const listeners = new Map();
+  const location = { hash, protocol: 'file:', href: '' };
+  globalThis.window = {
+    location,
+    history: {
+      replaceState: (data, title, next) => {
+        location.hash = next;
+      }
+    },
+    addEventListener: (name, listener) => listeners.set(name, listener)
+  };
+  globalThis.requestAnimationFrame = (task) => {
+    task();
+    return 0;
+  };
+  initApp();
+  await settle();
+  return {
+    elements,
+    paste: async (next) => {
+      location.hash = next;
+      listeners.get('hashchange')();
+      await settle();
+    }
+  };
+}
+
+/**
+ * Removes the window installed by boot().
+ */
+function shutdown() {
+  delete globalThis.window;
+  delete globalThis.requestAnimationFrame;
+}
+
+describe('addresses opened in the application', () => {
+  afterEach(shutdown);
+
+  it('keeps the household and the live mode when the hash names an element', async () => {
+    session.meteo.otherwise(meteoReading(80));
+    const page = await boot();
+    Object.assign(state, { city: 'Lahore', commuteMode: 'private_car' });
+
+    await page.paste('#app');
+
+    assert.equal(state.city, 'Lahore');
+    assert.equal(state.commuteMode, 'private_car');
+    assert.equal(liveAqi.mode, 'live');
+    assert.equal(state.aqiSource, 'live');
+    assert.equal(session.meteo.calls.length, 1);
+  });
+
+  it('keeps a manual value when the hash names an element', async () => {
+    session.meteo.otherwise(meteoReading(80));
+    const page = await boot();
+    applyManualAqi(222);
+
+    await page.paste('#app');
+
+    assert.equal(state.aqi, 222);
+    assert.equal(describeAqiSource(), 'AQI: Manual');
+    assert.equal(session.meteo.calls.length, 1);
+  });
+
+  it('starts live when the first address names an element', async () => {
+    session.meteo.otherwise(meteoReading(80));
+
+    await boot({ hash: '#app' });
+
+    assert.equal(liveAqi.mode, 'live');
+    assert.equal(session.meteo.calls.length, 1);
+    assert.equal(state.aqiSource, 'live');
+    assert.equal(state.aqi, massConcentrationToAqi(80));
+  });
+
+  it('still applies compact, bare compact and long links', async () => {
+    session.meteo.otherwise(meteoReading(80));
+    const page = await boot();
+    const household = { ...state, city: 'Lahore', aqi: 222 };
+    const compact = contextToHashToken(household);
+    const long = contextToHashToken({ ...household, city: 'Karol Bagh, New Delhi', aqi: 187 });
+    assert.match(compact, /^b=/);
+    assert.match(long, /^v1=/);
+
+    for (const [hash, city, aqi] of [
+      [`#${compact}`, 'Lahore', 222],
+      [`#${long}`, 'Karol Bagh, New Delhi', 187],
+      [`#${compact.slice(2)}`, 'Lahore', 222]
+    ]) {
+      await page.paste(hash);
+
+      assert.equal(state.city, city, hash);
+      assert.equal(state.aqi, aqi, hash);
+      assert.equal(describeAqiSource(), 'AQI: Manual', hash);
+    }
+  });
+
+  it('never calls the value of a pasted live link live while its feed fails', async () => {
+    session.meteo.push(meteoReading(80));
+    const page = await boot();
+    const release = session.meteo.defer();
+
+    await page.paste(`#${contextToHashToken({ ...state, aqi: 222 })}&live=1`);
+
+    assert.equal(state.aqi, 222);
+    assert.equal(state.aqiSource, 'manual');
+    assert.equal(page.elements['source-aqi'].textContent, 'AQI: Not live · fetching live value…');
+
+    release(() => jsonResponse(500, {}));
+    await settle();
+
+    assert.equal(state.aqi, 222);
+    assert.equal(
+      page.elements['source-aqi'].textContent,
+      'AQI: Not live · Live air quality is unreachable. The value on screen is not live.'
+    );
+  });
+
+  it('keeps the no feed message for a pasted live link to an unlisted place', async () => {
+    session.meteo.push(meteoReading(80));
+    const page = await boot();
+    const link = contextToHashToken({ ...state, city: 'Karol Bagh, New Delhi', aqi: 187 });
+
+    await page.paste(`#${link}&live=1`);
+
+    assert.equal(session.meteo.calls.length, 1);
+    assert.equal(state.aqi, 187);
+    assert.equal(state.aqiSource, 'manual');
+    assert.match(page.elements['source-aqi'].textContent, /^AQI: Not live · No live feed for this location/);
+  });
+});
+
+/**
+ * Reads what the AQI source toggle shows.
+ *
+ * @param {Object} elements - Installed status elements.
+ * @returns {{pressed: string[], active: string[], valueLive: string|null}} Pressed and
+ *   highlighted sides and whether the value on screen is marked as a live reading.
+ */
+function toggleView(elements) {
+  const sides = ['live', 'manual'];
+  const button = (side) => elements[`btn-aqi-mode-${side}`];
+  return {
+    pressed: sides.filter((side) => button(side).getAttribute('aria-pressed') === 'true'),
+    active: sides.filter((side) => button(side).classList.contains('active')),
+    valueLive: elements['aqi-mode-group'].getAttribute('data-value-live')
+  };
+}
+
+const LIVE_WITH_VALUE = Object.freeze({ pressed: ['live'], active: ['live'], valueLive: 'true' });
+const LIVE_WITHOUT_VALUE = Object.freeze({ pressed: ['live'], active: ['live'], valueLive: 'false' });
+const WHAT_IF = Object.freeze({ pressed: ['manual'], active: ['manual'], valueLive: 'false' });
+
+describe('AQI source toggle', () => {
+  it('mirrors a live reading and a manual override', async () => {
+    const elements = installStatusElements();
+    session.meteo.push(meteoReading(80));
+
+    await goLive();
+    assert.deepEqual(toggleView(elements), LIVE_WITH_VALUE);
+
+    applyManualAqi(222);
+    assert.deepEqual(toggleView(elements), WHAT_IF);
+  });
+
+  it('shows Live without a live value while the first reading loads and after it fails', async () => {
+    const elements = installStatusElements();
+    const release = session.meteo.defer();
+
+    selectAqiMode('manual');
+    const pending = liveAqi.enableLive();
+    await settle();
+    assert.deepEqual(toggleView(elements), LIVE_WITHOUT_VALUE);
+
+    release(() => jsonResponse(500, {}));
+    await pending;
+    assert.deepEqual(toggleView(elements), LIVE_WITHOUT_VALUE);
+  });
+
+  it('keeps the live value marked after a later refresh fails', async () => {
+    const elements = installStatusElements();
+    session.meteo.push(meteoReading(80), () => jsonResponse(500, {}));
+    await goLive();
+
+    await goLive();
+
+    assert.deepEqual(toggleView(elements), LIVE_WITH_VALUE);
+    assert.match(elements['source-aqi'].textContent, /^AQI: Live .*unreachable/);
+  });
+
+  it('shows Live without a live value for a place without a feed', async () => {
+    const elements = installStatusElements();
+    session.meteo.push(meteoReading(80));
+    await goLive();
+    state.city = 'Unknown Village';
+
+    await goLive();
+
+    assert.deepEqual(toggleView(elements), LIVE_WITHOUT_VALUE);
+  });
+
+  it('keeps the number on screen when What-if is chosen', async () => {
+    const elements = installStatusElements();
+    session.meteo.push(meteoReading(80));
+    await goLive();
+    const shown = state.aqi;
+
+    selectAqiMode('manual');
+    await advance(LIVE_AQI_REFRESH_MS);
+
+    assert.equal(state.aqi, shown);
+    assert.equal(liveAqi.mode, 'manual');
+    assert.equal(elements['source-aqi'].textContent, 'AQI: Manual');
+    assert.deepEqual(toggleView(elements), WHAT_IF);
+    assert.equal(session.meteo.calls.length, 1);
+  });
+
+  it('does nothing when the side in use is chosen again', async () => {
+    installStatusElements();
+    session.meteo.push(meteoReading(80), meteoReading(200));
+    await goLive();
+
+    selectAqiMode('live');
+    await settle();
+    assert.equal(session.meteo.calls.length, 1);
+
+    applyManualAqi(12);
+    const before = { ...state };
+    selectAqiMode('manual');
+    await settle();
+
+    assert.equal(state.aqi, before.aqi);
+    assert.equal(session.meteo.calls.length, 1);
+  });
+
+  it('returns to the feed when Live is chosen', async () => {
+    const elements = installStatusElements();
+    session.meteo.push(meteoReading(80));
+    applyManualAqi(12);
+
+    selectAqiMode('live');
+    await settle();
+
+    assert.equal(session.meteo.calls.length, 1);
+    assert.equal(state.aqi, massConcentrationToAqi(80));
+    assert.deepEqual(toggleView(elements), LIVE_WITH_VALUE);
+  });
+
+  it('aborts a pending reading when What-if is chosen', async () => {
+    const elements = installStatusElements();
+    const release = session.meteo.defer();
+    const pending = liveAqi.enableLive();
+    await settle();
+    const shown = state.aqi;
+
+    selectAqiMode('manual');
+    release(meteoReading(20));
+    await settle();
+
+    assert.equal(await pending, false);
+    assert.equal(session.meteo.calls[0].init.signal.aborted, true);
+    assert.equal(state.aqi, shown);
+    assert.equal(elements['source-aqi'].textContent, 'AQI: Manual');
+    assert.deepEqual(toggleView(elements), WHAT_IF);
+  });
+
+  it('writes the source line only when its text changes', async () => {
+    const elements = installStatusElements();
+    const writes = [];
+    let text = '';
+    Object.defineProperty(elements['source-aqi'], 'textContent', {
+      get: () => text,
+      set: (next) => {
+        text = next;
+        writes.push(next);
+      }
+    });
+    session.meteo.push(meteoReading(80));
+
+    await goLive();
+    await advance(ADVICE_DEBOUNCE_MS);
+    schedulePlanGeneration();
+    await advance(ADVICE_DEBOUNCE_MS);
+
+    assert.deepEqual(writes, [
+      'AQI: Not live · fetching live value…',
+      'AQI: Live · Open-Meteo estimate (2026-11-28 11:00)'
+    ]);
+  });
+
+  describe('wired in the application', () => {
+    afterEach(shutdown);
+
+    it('switches both ways from its buttons and keeps the address in step', async () => {
+      session.meteo.otherwise(meteoReading(80));
+      const page = await boot();
+
+      page.elements['btn-aqi-mode-manual'].click();
+      assert.deepEqual(toggleView(page.elements), WHAT_IF);
+      assert.doesNotMatch(globalThis.window.location.hash, /live=1/);
+
+      page.elements['btn-aqi-mode-live'].click();
+      await settle();
+
+      assert.match(globalThis.window.location.hash, /&live=1$/);
+      assert.deepEqual(toggleView(page.elements), LIVE_WITH_VALUE);
+      assert.equal(session.meteo.calls.length, 2);
+    });
+
+    it('marks the value of a pasted live link as pending until its reading arrives', async () => {
+      session.meteo.push(meteoReading(80));
+      const page = await boot();
+      const release = session.meteo.defer();
+
+      await page.paste(`#${contextToHashToken({ ...state, aqi: 222 })}&live=1`);
+      assert.deepEqual(toggleView(page.elements), LIVE_WITHOUT_VALUE);
+
+      release(meteoReading(90));
+      await settle();
+
+      assert.deepEqual(toggleView(page.elements), LIVE_WITH_VALUE);
+    });
   });
 });

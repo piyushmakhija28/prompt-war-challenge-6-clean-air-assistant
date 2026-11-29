@@ -402,6 +402,9 @@ export class CleanAirPage {
     this.aqiSlider = page.locator('#input-aqi-slider');
     this.aqiBox = page.locator('#input-aqi-number');
     this.liveButton = page.locator('#btn-live-aqi');
+    this.modeGroup = page.locator('#aqi-mode-group');
+    this.liveMode = page.locator('#btn-aqi-mode-live');
+    this.manualMode = page.locator('#btn-aqi-mode-manual');
     this.sourceAqi = page.locator('#source-aqi');
     this.sourceAdvice = page.locator('#source-advice');
     this.badge = page.locator('#active-engine-badge');
@@ -600,6 +603,19 @@ export class CleanAirPage {
     const impact = computeImpact(model);
     await expect(this.advisory).toContainText(`${model.city} (AQI ${model.aqi}`);
     await expect(this.advisory).toContainText(new RegExp(`(?<![\\d.])${impact.pm25AvoidedUg} µg`));
+  }
+
+  /**
+   * Asserts which side of the AQI source toggle is pressed and whether the value on screen
+   * is marked as a live reading.
+   *
+   * @param {'live'|'manual'} side - Expected pressed side.
+   * @param {boolean} [isValueLive] - Expected live mark.
+   */
+  async expectMode(side, isValueLive = side === 'live') {
+    await expect(this.liveMode).toHaveAttribute('aria-pressed', String(side === 'live'));
+    await expect(this.manualMode).toHaveAttribute('aria-pressed', String(side === 'manual'));
+    await expect(this.modeGroup).toHaveAttribute('data-value-live', String(isValueLive));
   }
 
   /**

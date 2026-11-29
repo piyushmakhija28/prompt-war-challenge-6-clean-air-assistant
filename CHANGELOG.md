@@ -5,6 +5,20 @@ All notable changes to the **CleanAir Assistant** (Prompt War Challenge No. 6) w
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-11-29
+
+### Added
+- A Live or What-if (manual) toggle above the AQI inputs. It shows the side in use, keeps the number when you choose What-if, and draws Live with a dashed outline while no live value is on screen (#16).
+
+### Changed
+- The AQI source line and its refresh button sit under the toggle, above the number box and slider (#16).
+- The source lines are announced only when their text changes (#16).
+- The service worker cache is `cleanair-guardian-v1.6`.
+
+### Fixed
+- "Skip to main content" no longer resets the household to the default profile in manual mode, and the shareable address is kept.
+- A live link pasted into the open tab no longer labels the value from the link as live, and an unlisted place keeps its "No live feed" message (#17).
+
 ## [1.3.0] - 2026-11-28
 
 ### Added

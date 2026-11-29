@@ -125,11 +125,17 @@ Requests are debounced (800 ms), a newer request always wins, temporary failures
 
 | What you see | Where it comes from | When it changes |
 |---|---|---|
-| AQI | Open-Meteo modelled PM2.5 (`AQI: Live`) or your own value (`AQI: Manual`) | load, city change, detect, refresh button, every 15 minutes, slider, persona |
+| AQI | Open-Meteo modelled PM2.5 (`AQI: Live`) or your own value (`AQI: Manual`) | load, source toggle, city change, detect, refresh button, every 15 minutes, slider, number box, persona, shared link |
 | Metric cards, dose bars, explanations | one on-device calculation (`computeImpact`) | immediately on every change |
 | Routines and advisory text | Gemini (`Advice: Gemini <model>`) or the on-device advisor (`Advice: Offline`) | after 800 ms without further changes; `Advice: Refreshing` meanwhile |
 
-Slider moves, personas and shared links switch to manual AQI; **Use live AQI** switches back. If the feed or Gemini fails, the app keeps working with on-device results and says why.
+The **Live** / **What-if (manual)** toggle shows which source the AQI follows:
+
+- Moving the slider, typing a value, choosing a persona or opening a manual shared link switches to What-if. Choosing What-if on the toggle keeps the number on screen.
+- Choosing or detecting a location, or opening a live shared link, switches to Live. So do **Live** on the toggle and **Use live AQI**. The toggle never asks for your position.
+- **Live** has a dashed outline while no live value is on screen: a new location's reading is loading or has failed, or the place has no feed.
+
+If the feed or Gemini fails, the app keeps working with on-device results and says why.
 
 Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0, non-commercial free tier).
 
@@ -243,7 +249,7 @@ Every suite intercepts or stubs Gemini, Open-Meteo and the geocoding services, s
 | TS-06 | Shared link | Press **Link**, open the URL in a private window | Location, AQI and household profile restore |
 | TS-07 | Advisory and print | Toggle the language, press **Share / Copy WhatsApp Advisory**, then **Print** | The advisory switches between English and Hindi, is shared or copied, and the print dialog opens |
 | TS-08 | Offline and Gemini | Change inputs without a key; activate a key; purge it | `Advice: Offline`; then `Advice: Gemini <model>`; then offline again. Numbers never wait for advice |
-| TS-09 | Live AQI | Change the city, move the slider, press **Use live AQI** | The source line reads live, then manual, then live |
+| TS-09 | Live AQI | Change the city, press **What-if (manual)**, move the slider, press **Live** | The source line reads live, then manual, then live; the toggle follows it and the number stays when What-if is pressed |
 | TS-10 | Clean-air day | Set the AQI to 30 with the Corsi-Rosenthal tab | No sealing or N95 advice; no avoided dose |
 
 ---

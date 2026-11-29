@@ -304,12 +304,40 @@ export function describeAdviceSource() {
 }
 
 /**
+ * Writes a live region only when its text differs, so that assistive technology is not
+ * told the same thing again.
+ *
+ * @param {string} id - Live region element id.
+ * @param {string} text - Text to show.
+ */
+function setChangedText(id, text) {
+  if (document.getElementById(id)?.textContent !== text) setSafeText(id, text);
+}
+
+/**
  * Writes both source lines.
  */
 function renderSourceLabels() {
   if (typeof document === 'undefined') return;
-  setSafeText('source-aqi', describeAqiSource());
-  setSafeText('source-advice', describeAdviceSource());
+  setChangedText('source-aqi', describeAqiSource());
+  setChangedText('source-advice', describeAdviceSource());
+}
+
+/**
+ * Mirrors the AQI mode onto the Live and What-if toggle. The group also records whether the
+ * value on screen is a live reading, so that a pressed Live button without one can be drawn
+ * differently.
+ *
+ * @param {'live'|'manual'} mode - Mode of the live feed controller.
+ */
+function renderAqiMode(mode) {
+  document.getElementById('aqi-mode-group')
+    ?.setAttribute('data-value-live', String(state.aqiSource === 'live'));
+  for (const side of ['live', 'manual']) {
+    const button = document.getElementById(`btn-aqi-mode-${side}`);
+    button?.classList.toggle('active', side === mode);
+    button?.setAttribute('aria-pressed', String(side === mode));
+  }
 }
 
 /**
@@ -387,7 +415,25 @@ export function renderLiveStatus({ mode, status, reading, message }) {
   }
   if (typeof document === 'undefined') return;
   setSafeText('btn-live-aqi', mode === 'live' ? 'Refresh live AQI' : 'Use live AQI');
+  renderAqiMode(mode);
   renderSourceLabels();
+}
+
+/**
+ * Switches between the live feed and a what-if value from the toggle. Choosing the side
+ * already in use does nothing. What-if keeps the number on screen. Live asks the feed about
+ * the selected location and never asks for the device position.
+ *
+ * @param {'live'|'manual'} mode - Chosen side.
+ */
+export function selectAqiMode(mode) {
+  if (mode === liveAqi.mode) return;
+  if (mode === 'manual') {
+    applyManualAqi(state.aqi);
+    return;
+  }
+  liveAqi.enableLive();
+  syncUrlHash();
 }
 
 /**
@@ -1316,24 +1362,42 @@ export function nextTabIndex(key, current, count) {
 }
 
 /**
- * Applies a link pasted into the already open tab, keeping the in-memory API key.
+ * Reports whether a hash is an in-page anchor, such as the skip link target, and therefore
+ * carries no shared household.
+ *
+ * @param {string} hash - Address hash, empty or starting with "#".
+ * @returns {boolean}
+ */
+function namesElement(hash) {
+  return hash.length > 1 && Boolean(document.getElementById(hash.slice(1)));
+}
+
+/**
+ * Applies a link pasted into the already open tab, keeping the in-memory API key. The AQI
+ * of the link is not a live value until a reading arrives. After an in-page anchor the
+ * address of the current household is restored, so that it can still be shared or reloaded.
  */
 function applySharedHash() {
-  if (window.location.hash.length <= 3) return;
-  const isLive = /&live=1(&|$)/.test(window.location.hash);
-  const profile = normalizeProfile(hashTokenToContext(window.location.hash));
+  const { hash } = window.location;
+  if (namesElement(hash)) {
+    syncUrlHash();
+    return;
+  }
+  if (hash.length <= 3) return;
+  const isLive = /&live=1(&|$)/.test(hash);
+  const profile = normalizeProfile(hashTokenToContext(hash));
   locationEpoch++;
+  state.aqiSource = 'manual';
   if (isLive) {
     state.city = profile.city;
     liveAqi.enableLive();
   } else {
     liveAqi.setManual();
-    state.aqiSource = 'manual';
   }
   state.simulatedHour = profile.simulatedHour;
   showSimulatedHour(Number(profile.simulatedHour ?? 7.5));
   applyProfile(profile);
-  renderLiveStatus({ mode: liveAqi.mode, status: isLive ? 'loading' : 'manual', reading: liveAqi.lastReading, message: '' });
+  renderSourceLabels();
 }
 
 /**
@@ -1355,7 +1419,7 @@ export function applyPersona(personaId) {
  * Initializes DOM listeners and hydrates state from initial URL hash.
  */
 export function initApp() {
-  const hasSharedState = Boolean(window.location.hash && window.location.hash.length > 3);
+  const hasSharedState = window.location.hash.length > 3 && !namesElement(window.location.hash);
   const wantsLive = !hasSharedState || /&live=1(&|$)/.test(window.location.hash);
   if (hasSharedState) {
     const hydrated = normalizeProfile(hashTokenToContext(window.location.hash));
@@ -1565,6 +1629,10 @@ export function initApp() {
       liveAqi.enableLive();
       syncUrlHash();
     });
+  }
+
+  for (const mode of ['live', 'manual']) {
+    document.getElementById(`btn-aqi-mode-${mode}`)?.addEventListener('click', () => selectAqiMode(mode));
   }
 
   const btnCopyWhatsApp = document.getElementById('btn-copy-advisory');

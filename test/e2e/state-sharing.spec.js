@@ -183,6 +183,37 @@ test.describe('link format and mode', () => {
     await app.expectFigures(target);
   });
 
+  test('a pasted live link is not called live while its feed fails', async ({ app, page, mocks }) => {
+    await app.open();
+    const feed = mocks.air.hold({ status: 500, json: {} });
+    const model = defaultModel({ aqi: 222, aqiSource: 'manual' });
+    await page.evaluate((hash) => { window.location.hash = hash; }, `${contextToHashToken(model)}&live=1`);
+
+    await expect(app.heroAqi).toHaveText('222');
+    await expect(app.sourceAqi).toHaveText('AQI: Not live · fetching live value…', { timeout: 2000 });
+    await app.expectMode('live', false);
+    await feed.release();
+    await expect(app.sourceAqi).toHaveText(
+      'AQI: Not live · Live air quality is unreachable. The value on screen is not live.'
+    );
+    await app.expectFigures(model);
+  });
+
+  test('a pasted live link to an unlisted place keeps the no feed message', async ({ app, page, mocks }) => {
+    await app.open();
+    const model = defaultModel({ city: 'Karol Bagh, New Delhi', aqi: 187, aqiSource: 'manual' });
+    await page.evaluate((hash) => { window.location.hash = hash; }, `${contextToHashToken(model)}&live=1`);
+
+    await expect(app.citySelect).toHaveValue(model.city, { timeout: 2000 });
+    await app.expectFigures(model);
+    await expect(app.sourceAqi).toHaveText(
+      'AQI: Not live · No live feed for this location. Choose a listed city or detect your location.',
+      { timeout: 2000 }
+    );
+    await app.expectMode('live', false);
+    expect(mocks.air.calls).toHaveLength(1);
+  });
+
   test('a pasted link restores its simulated time', async ({ app, page }) => {
     await app.open();
     const hash = contextToHashToken({ ...personaModel('rajesh'), simulatedHour: 20 });

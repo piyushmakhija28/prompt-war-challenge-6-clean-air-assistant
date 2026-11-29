@@ -80,6 +80,16 @@
 
       <fieldset class="form-fieldset">
         <legend class="form-legend">Air Quality Index (AQI)</legend>
+        <span id="aqi-mode-label" class="form-label">AQI source</span>
+        <div id="aqi-mode-group" class="unit-toggle-group aqi-mode-group" role="group" aria-labelledby="aqi-mode-label" aria-describedby="aqi-mode-hint" data-value-live="false">
+          <button type="button" id="btn-aqi-mode-live" class="btn-unit-toggle btn-aqi-mode" aria-pressed="false" aria-describedby="source-aqi">Live</button>
+          <button type="button" id="btn-aqi-mode-manual" class="btn-unit-toggle btn-aqi-mode active" aria-pressed="true">What-if (manual)</button>
+        </div>
+        <div class="live-aqi-row">
+          <span id="source-aqi" class="source-line" role="status">AQI: Manual</span>
+          <button id="btn-live-aqi" type="button" class="btn-secondary btn-live-aqi">Use live AQI</button>
+        </div>
+        <p id="aqi-mode-hint" class="aqi-mode-hint">Moving the slider or typing switches to What-if. Choosing a location switches to Live.</p>
         <div class="form-label" style="display:flex; justify-content:space-between; align-items:center;">
           <span>Ambient AQI</span>
           <div style="display:flex; align-items:center; gap:6px;">
@@ -87,11 +97,7 @@
             <span style="font-size:11px; color:#94a3b8;">AQI</span>
           </div>
         </div>
-        <input type="range" id="input-aqi-slider" class="range-slider" min="0" max="999" step="1" value="395" aria-label="Ambient Air Quality Index Slider">
-        <div class="live-aqi-row">
-          <span id="source-aqi" class="source-line" role="status">AQI: Manual</span>
-          <button id="btn-live-aqi" type="button" class="btn-secondary btn-live-aqi">Use live AQI</button>
-        </div>
+        <input type="range" id="input-aqi-slider" class="range-slider" min="0" max="999" step="1" value="395" aria-label="Ambient Air Quality Index Slider" aria-describedby="aqi-mode-hint">
         <p class="privacy-note"><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a> (CC BY 4.0). Modelled hourly estimate, not a local sensor reading.</p>
       </fieldset>
 
