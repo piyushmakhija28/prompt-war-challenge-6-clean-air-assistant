@@ -1,7 +1,7 @@
 {
   "name": "CleanAir Guardian (VayuRakshak)",
   "short_name": "CleanAir",
-  "description": "Autonomous Winter Smog & Planetary Boundary Layer Navigation Engine",
+  "description": "Today's air and what to do",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#020617",

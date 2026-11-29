@@ -6,7 +6,7 @@
  * @module app
  */
 
-import { VULN_FLAGS, DEFAULT_PRESET, TARGET_PERSONAS, METRO_BASIN_PRESETS, METRO_BASIN_COORDINATES, sanitizeCityInput } from './config.js';
+import { VULN_FLAGS, DEFAULT_PRESET, TARGET_PERSONAS, METRO_BASIN_PRESETS, METRO_BASIN_COORDINATES, BREAKPOINTS, sanitizeCityInput } from './config.js';
 import { getDiurnalInversion, projectDiurnalReading, generateDiurnalCurve } from './air-quality-engine.js';
 import { SecureKeyStore, GeminiPlanProvider, buildAdviceContext, composeAdvicePlan } from './gemini-service.js';
 import { contextToHashToken, hashTokenToContext } from './state-codec.js';
@@ -111,6 +111,12 @@ const PROTECTION_LABELS = Object.freeze({
   airing: 'timed airing'
 });
 const GENERATE_LABEL = 'Recalculate Clean Air Plan';
+const COPY_LINK_LABEL = '🔗 Copy a link to these settings';
+const AIRING_ACTION_LABEL = 'Airing window';
+const DEFAULT_PLAN_HOUR = 7.5;
+const SLOT_RELATION_LABELS = Object.freeze({ next: 'Next', first: 'First' });
+const TIME_SLOT_PATTERN =
+  /^\s*(\d{1,2}):(\d{2})\s*(AM|PM)?\s*(?:-|–|—|to)\s*(\d{1,2}):(\d{2})\s*(AM|PM)?\s*$/i;
 const GENERATE_BUSY_LABEL = 'Refining AI Plan... ✨';
 const KEY_STATUS = Object.freeze({
   active: '🔒 Active (In-Memory Only — Zero Disk Persistence) · verifying with Gemini',
@@ -268,7 +274,7 @@ export function updateScrubberTelemetry(hour) {
   const h = hour !== null && hour !== undefined ? Number(hour) : 7.5;
   const projected = projectDiurnalReading(h, state.aqi, state.aqiObservedAt);
   const inv = projected || getDiurnalInversion(h, state.aqi);
-  const phaseText = inv.phase === 'SOLAR_DISPERSAL' ? 'Safe' : 'Trap';
+  const phaseText = inv.phase === 'SOLAR_DISPERSAL' ? 'Mixing' : 'Trapped';
   const factor = projected
     ? `${projected.ratio.toFixed(2)}x vs ${projected.observedClock}, `
     : `${inv.multiplier.toFixed(2)}x `;
@@ -315,12 +321,28 @@ function setChangedText(id, text) {
 }
 
 /**
- * Writes both source lines.
+ * Describes the last live reading while a what-if value is on screen.
+ *
+ * @returns {string} Empty unless the feed is in manual mode and holds a reading for the
+ *   selected city.
+ */
+export function describeLastLiveReading() {
+  const reading = liveAqi.lastReading;
+  if (liveAqi.mode !== 'manual' || !reading || reading.city !== state.city) return '';
+  const observed = reading.observedAt ? ` (${reading.observedAt.replace('T', ' ')})` : '';
+  return `Last live reading for ${reading.city}: ${reading.aqi}${observed}`;
+}
+
+/**
+ * Writes both source lines and shows or hides the last live reading beside a what-if value.
  */
 function renderSourceLabels() {
   if (typeof document === 'undefined') return;
   setChangedText('source-aqi', describeAqiSource());
   setChangedText('source-advice', describeAdviceSource());
+  const lastLive = describeLastLiveReading();
+  setChangedText('last-live-reading', lastLive);
+  document.getElementById('last-live-reading')?.classList.toggle('hidden', !lastLive);
 }
 
 /**
@@ -486,6 +508,178 @@ function renderImpactBreakdown(impact) {
 }
 
 /**
+ * Creates an element that holds one piece of text.
+ *
+ * @param {string} tag - Element name.
+ * @param {string} className - Class list.
+ * @param {string} text - Text content.
+ * @returns {HTMLElement}
+ */
+function createTextElement(tag, className, text) {
+  const element = document.createElement(tag);
+  element.className = className;
+  element.textContent = text;
+  return element;
+}
+
+/**
+ * Words an action code for the screen. The codes themselves are unchanged.
+ *
+ * @param {string} actionType - Action code of a plan slot.
+ * @returns {string} Visible tag text.
+ */
+function describeAction(actionType) {
+  return actionType === 'SAFE_VENTILATION' ? AIRING_ACTION_LABEL : actionType.replace('_', ' ');
+}
+
+/**
+ * Builds the line with the time and the action of a plan slot.
+ *
+ * @param {{timeSlot: string, actionType: string}} routine - Plan slot.
+ * @returns {HTMLElement}
+ */
+function createSlotHeader(routine) {
+  const header = document.createElement('div');
+  header.className = 'schedule-slot-header';
+  header.appendChild(createTextElement('span', 'time-badge', routine.timeSlot));
+  header.appendChild(createTextElement(
+    'span',
+    `action-tag tag-${routine.actionType.toLowerCase()}`,
+    describeAction(routine.actionType)
+  ));
+  return header;
+}
+
+/**
+ * Converts a clock reading of a time slot into an hour of day.
+ *
+ * @param {string} hours - Hour digits.
+ * @param {string} minutes - Minute digits.
+ * @param {string} [meridiem] - AM or PM; absent on a 24-hour clock.
+ * @returns {number|null} Hour of day, or null when the reading is not a clock time.
+ */
+function toHourOfDay(hours, minutes, meridiem) {
+  const hour = Number(hours);
+  const minute = Number(minutes);
+  const isValidHour = meridiem ? hour >= 1 && hour <= 12 : hour <= 23;
+  if (!isValidHour || minute > 59) return null;
+  if (!meridiem) return hour + minute / 60;
+  return (hour % 12) + (meridiem.toUpperCase() === 'PM' ? 12 : 0) + minute / 60;
+}
+
+/**
+ * Reads a time slot such as "06:30 AM - 09:30 AM" or "18:00-21:30".
+ *
+ * @param {string} text - Time slot text.
+ * @returns {{start: number, end: number}|null} Hours of day, or null when the text is not a
+ *   time range.
+ */
+function parseTimeSlot(text) {
+  const match = TIME_SLOT_PATTERN.exec(String(text));
+  if (!match || Boolean(match[3]) !== Boolean(match[6])) return null;
+  const start = toHourOfDay(match[1], match[2], match[3]);
+  const end = toHourOfDay(match[4], match[5], match[6]);
+  return start === null || end === null ? null : { start, end };
+}
+
+/**
+ * Picks the plan slot to act on at an hour of day: the slot containing the hour, otherwise
+ * the next one to start today, otherwise the first slot of the plan. A range that ends at or
+ * before its start runs past midnight. Unless every slot can be read as a time range, no
+ * slot is called the next one.
+ *
+ * @param {Array<{timeSlot: string}>} routines - Slots of the plan.
+ * @param {number|null} [hour] - Selected hour of day; 07:30 when none is selected.
+ * @returns {{routine: Object, relation: 'now'|'next'|'first'}|null} Null without slots.
+ */
+export function pickCurrentRoutine(routines, hour) {
+  if (!routines?.length) return null;
+  const at = Number(hour ?? DEFAULT_PLAN_HOUR);
+  const ranges = routines.map((routine) => parseTimeSlot(routine.timeSlot));
+  const current = ranges.findIndex((range) => range && (range.start < range.end
+    ? at >= range.start && at < range.end
+    : at >= range.start || at < range.end));
+  if (current !== -1) return { routine: routines[current], relation: 'now' };
+
+  if (ranges.every(Boolean)) {
+    let next = -1;
+    ranges.forEach((range, index) => {
+      if (range.start > at && (next === -1 || range.start < ranges[next].start)) next = index;
+    });
+    if (next !== -1) return { routine: routines[next], relation: 'next' };
+  }
+  return { routine: routines[0], relation: 'first' };
+}
+
+/**
+ * Shows the slot to act on at the selected time of day, always with the slot's own time. A
+ * slot that does not contain that time is marked as the next or the first one.
+ *
+ * @param {Array<Object>} routines - Slots of the plan.
+ */
+function renderNowCard(routines) {
+  const card = document.getElementById('now-card');
+  if (!card) return;
+  const picked = pickCurrentRoutine(routines, state.simulatedHour);
+  if (!picked) {
+    replaceChildrenSafe(card, []);
+    return;
+  }
+
+  const { routine, relation } = picked;
+  const header = createSlotHeader(routine);
+  if (relation !== 'now') {
+    header.insertBefore(
+      createTextElement('span', 'now-relation', SLOT_RELATION_LABELS[relation]),
+      header.firstChild
+    );
+  }
+  replaceChildrenSafe(card, [
+    header,
+    createTextElement('h3', 'now-activity', routine.activity),
+    createTextElement('p', 'now-rec', routine.recommendation)
+  ]);
+}
+
+/**
+ * Draws the severity strip from the breakpoint table that classifies the AQI.
+ *
+ * @param {HTMLElement} strip - Container of the segments.
+ */
+function drawSeveritySegments(strip) {
+  const top = BREAKPOINTS[BREAKPOINTS.length - 1].iHi;
+  let lower = 0;
+  replaceChildrenSafe(strip, BREAKPOINTS.map(({ iHi, category }) => {
+    const segment = document.createElement('span');
+    segment.className = 'severity-segment';
+    segment.setAttribute('data-level', category);
+    segment.style.left = `${(lower / top) * 100}%`;
+    segment.style.width = `${((iHi - lower) / top) * 100}%`;
+    lower = iHi;
+    return segment;
+  }));
+}
+
+/**
+ * Colours the badge and the panel edge for a severity category and places the AQI on the
+ * severity strip.
+ *
+ * @param {string} level - Category shown on the badge.
+ */
+function renderSeverity(level) {
+  for (const id of ['hero-severity-badge', 'panel-air']) {
+    document.getElementById(id)?.setAttribute('data-level', level);
+  }
+  const strip = document.getElementById('severity-segments');
+  if (strip && !strip.firstChild) drawSeveritySegments(strip);
+  const marker = document.getElementById('severity-marker');
+  if (marker) {
+    const top = BREAKPOINTS[BREAKPOINTS.length - 1].iHi;
+    marker.style.left = `${(Math.max(0, Math.min(top, state.aqi)) / top) * 100}%`;
+  }
+}
+
+/**
  * Updates UI view based on current state and active CleanAir plan.
  * Conforms to Zero-XSS policy using textContent and createElement exclusively.
  */
@@ -496,7 +690,9 @@ export function renderActivePlan() {
 
   fastDom.mutate(() => {
     // 1. Severity & Notice
+    setSafeText('hero-city', state.city);
     setSafeText('hero-severity-badge', plan.severityLevel);
+    renderSeverity(plan.severityLevel);
     setSafeText('hero-aqi-number', String(state.aqi));
     setSafeText('hero-inversion-notice', plan.diurnalWindowNotice);
 
@@ -533,36 +729,14 @@ export function renderActivePlan() {
       const routineNodes = plan.hourlyRoutines.map((routine) => {
         const card = document.createElement('div');
         card.className = 'schedule-slot-card';
-
-        const timeHeader = document.createElement('div');
-        timeHeader.className = 'schedule-slot-header';
-
-        const timeBadge = document.createElement('span');
-        timeBadge.className = 'time-badge';
-        timeBadge.textContent = routine.timeSlot;
-
-        const actionTag = document.createElement('span');
-        actionTag.className = `action-tag tag-${routine.actionType.toLowerCase()}`;
-        actionTag.textContent = routine.actionType.replace('_', ' ');
-
-        timeHeader.appendChild(timeBadge);
-        timeHeader.appendChild(actionTag);
-
-        const activityTitle = document.createElement('h4');
-        activityTitle.className = 'schedule-activity-title';
-        activityTitle.textContent = routine.activity;
-
-        const recBody = document.createElement('p');
-        recBody.className = 'schedule-rec-text';
-        recBody.textContent = routine.recommendation;
-
-        card.appendChild(timeHeader);
-        card.appendChild(activityTitle);
-        card.appendChild(recBody);
+        card.appendChild(createSlotHeader(routine));
+        card.appendChild(createTextElement('h4', 'schedule-activity-title', routine.activity));
+        card.appendChild(createTextElement('p', 'schedule-rec-text', routine.recommendation));
         return card;
       });
       replaceChildrenSafe(scheduleContainer, routineNodes);
     }
+    renderNowCard(plan.hourlyRoutines);
 
     // 4. IAQ DIY Hack
     if (plan.iaqHack) {
@@ -595,13 +769,7 @@ export function renderActivePlan() {
       const badgeCleaning = document.getElementById('badge-cleaning-status');
       if (badgeCleaning) {
         badgeCleaning.textContent = plan.cleaningProtocol.statusBadge;
-        if (plan.cleaningProtocol.isTriggered) {
-          badgeCleaning.style.background = '#ef4444';
-          badgeCleaning.style.color = '#ffffff';
-        } else {
-          badgeCleaning.style.background = '#10b981';
-          badgeCleaning.style.color = '#ffffff';
-        }
+        badgeCleaning.setAttribute('data-state', plan.cleaningProtocol.isTriggered ? 'warning' : 'standard');
       }
       setSafeText('cleaning-warning-text', plan.cleaningProtocol.warning);
       setSafeText('cleaning-rec-text', plan.cleaningProtocol.recommendation);
@@ -1693,7 +1861,7 @@ export function initApp() {
         await navigator.clipboard.writeText(currentUrl);
         btnCopyLink.textContent = 'Copied! ✓';
         setTimeout(() => {
-          btnCopyLink.textContent = 'Link 🔗';
+          btnCopyLink.textContent = COPY_LINK_LABEL;
         }, 2000);
         announceA11y('Shareable clean air link copied to clipboard.');
       } catch (e) {

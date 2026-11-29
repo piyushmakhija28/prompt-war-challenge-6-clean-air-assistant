@@ -194,11 +194,11 @@ test.describe('inputs that must not call Gemini', () => {
     await app.open();
     await app.activate();
     const expectations = [
-      ['7.5', '07:30', /radiation inversion trap/, 'Trap'],
-      ['13', '13:00', /Peak planetary boundary layer/, 'Safe'],
-      ['19.25', '19:15', /Secondary evening inversion/, 'Trap'],
-      ['0', '00:00', /Stable nocturnal/, 'Trap'],
-      ['23.75', '23:45', /Stable nocturnal/, 'Trap']
+      ['7.5', '07:30', /radiation inversion trap/, 'Trapped'],
+      ['13', '13:00', /Peak planetary boundary layer/, 'Mixing'],
+      ['19.25', '19:15', /Secondary evening inversion/, 'Trapped'],
+      ['0', '00:00', /Stable nocturnal/, 'Trapped'],
+      ['23.75', '23:45', /Stable nocturnal/, 'Trapped']
     ];
     for (const [value, label, notice, phase] of expectations) {
       await app.timeSlider.fill(value);

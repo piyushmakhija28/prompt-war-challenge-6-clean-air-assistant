@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 
 import {
   state, liveAqi, applyManualAqi, describeAqiSource, describeAdviceSource, schedulePlanGeneration,
-  initApp, selectAqiMode, ADVICE_DEBOUNCE_MS
+  initApp, selectAqiMode, describeLastLiveReading, ADVICE_DEBOUNCE_MS
 } from '../../src/js/app.js';
 import { LIVE_AQI_REFRESH_MS, LIVE_AQI_TIMEOUT_MS } from '../../src/js/live-aqi.js';
 import { contextToHashToken } from '../../src/js/state-codec.js';
@@ -594,6 +594,66 @@ function toggleView(elements) {
 const LIVE_WITH_VALUE = Object.freeze({ pressed: ['live'], active: ['live'], valueLive: 'true' });
 const LIVE_WITHOUT_VALUE = Object.freeze({ pressed: ['live'], active: ['live'], valueLive: 'false' });
 const WHAT_IF = Object.freeze({ pressed: ['manual'], active: ['manual'], valueLive: 'false' });
+
+describe('last live reading beside a what-if value', () => {
+  /**
+   * Reads the line that shows the last live reading.
+   *
+   * @param {Object<string, Object>} elements - Registry from installStatusElements.
+   * @returns {{text: string, hidden: boolean}}
+   */
+  function lastLiveView(elements) {
+    const line = elements['last-live-reading'];
+    return { text: line.textContent, hidden: line.classList.contains('hidden') };
+  }
+
+  const NOTHING = Object.freeze({ text: '', hidden: true });
+
+  it('shows the reading of the selected city only while What-if is in use', async () => {
+    const elements = installStatusElements();
+    session.meteo.push(meteoReading(80), meteoReading(80));
+    await goLive();
+    assert.deepEqual(lastLiveView(elements), NOTHING);
+
+    applyManualAqi(12);
+
+    assert.deepEqual(lastLiveView(elements), {
+      text: `Last live reading for Delhi NCR: ${massConcentrationToAqi(80)} (2026-11-28 11:00)`,
+      hidden: false
+    });
+    assert.equal(state.aqi, 12);
+
+    selectAqiMode('live');
+    await settle();
+    assert.deepEqual(lastLiveView(elements), NOTHING);
+  });
+
+  it('hides a reading that belongs to another city', async () => {
+    const elements = installStatusElements();
+    session.meteo.push(meteoReading(80));
+    await goLive();
+    applyManualAqi(12);
+
+    state.city = 'Unknown Village';
+    applyManualAqi(13);
+
+    assert.equal(liveAqi.lastReading.city, 'Delhi NCR');
+    assert.deepEqual(lastLiveView(elements), NOTHING);
+    assert.equal(describeLastLiveReading(), '');
+  });
+
+  it('shows nothing when no live reading exists', async () => {
+    const elements = installStatusElements();
+    session.meteo.push(() => jsonResponse(500, {}));
+    await goLive();
+
+    applyManualAqi(12);
+
+    assert.equal(liveAqi.lastReading, null);
+    assert.deepEqual(lastLiveView(elements), NOTHING);
+    assert.equal(describeLastLiveReading(), '');
+  });
+});
 
 describe('AQI source toggle', () => {
   it('mirrors a live reading and a manual override', async () => {

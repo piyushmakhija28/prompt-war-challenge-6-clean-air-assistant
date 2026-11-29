@@ -22,7 +22,7 @@
 |                  |                             |           | `<fieldset>`, `<legend>`, `<header>`.      |
 +------------------+-----------------------------+-----------+--------------------------------------------+
 | **1.4.1**        | Use of Color                | PASS      | AQI status never conveyed by color alone;  |
-|                  |                             |           | always includes numeric text and icon.     |
+|                  |                             |           | always shows the number and level text.    |
 +------------------+-----------------------------+-----------+--------------------------------------------+
 | **1.4.3**        | Contrast (Minimum)          | PASS      | Contrast ratio $\ge 4.5:1$ for normal text;|
 |                  |                             |           | $\ge 3:1$ for large headings / badges.     |
@@ -43,25 +43,26 @@
 
 ---
 
-## 2. Color Contrast Verification Table (APCA & WCAG)
+## 2. Color Contrast Verification Table (WCAG)
 
 $$C = \frac{L_1 + 0.05}{L_2 + 0.05} \ge 4.5$$
 
-```
-+---------------------------------------------------------------------------------------------------------+
-|                                      COLOR CONTRAST AUDIT SCORES                                        |
-+--------------------+-------------------+---------------------+------------------+-----------------------+
-| UI Element         | Foreground Color  | Background Surface  | Calculated Ratio | WCAG 2.1 AA Result    |
-+--------------------+-------------------+---------------------+------------------+-----------------------+
-| **Body Primary**   | #f8fafc (white)   | #070b14 (deep dark) | **17.8 : 1**     | **PASS (AAA Level)**  |
-| **Muted Labels**   | #94a3b8 (slate)   | #0f172a (card dark) | **5.4 : 1**      | **PASS (AA Level)**   |
-| **Good Badge**     | #ffffff (white)   | #10b981 (emerald)   | **4.6 : 1**      | **PASS (AA Level)**   |
-| **Moderate Badge** | #000000 (black)   | #f59e0b (amber)     | **9.2 : 1**      | **PASS (AAA Level)**  |
-| **Poor Badge**     | #ffffff (white)   | #f97316 (orange)    | **4.8 : 1**      | **PASS (AA Level)**   |
-| **Severe Badge**   | #ffffff (white)   | #b91c1c (red-700)   | **5.7 : 1**      | **PASS (AA Level)**   |
-| **Hazardous Badge**| #ffffff (white)   | #7f1d1d (red-900)   | **8.9 : 1**      | **PASS (AAA Level)**  |
-+--------------------+-------------------+---------------------+------------------+-----------------------+
-```
+Ratios are calculated from the token colours. `test/e2e/visual-layout.spec.js` measures the rendered page in Chromium: pill text and on-screen text at 4.5:1 or more (3:1 for large text), and the pill border, panel edge, scale marker and scale segments at 3:1 or more, for all six levels.
+
+| UI element | Foreground | Background | Ratio |
+|---|---|---|---|
+| Body text | #f8fafc | #070b14 | 18.8 : 1 |
+| Secondary and muted text | #94a3b8 | #0f172a | 7.0 : 1 |
+| Good pill | #020617 | #10b981 | 8.0 : 1 |
+| Moderate pill | #020617 | #f59e0b | 9.4 : 1 |
+| Poor pill | #020617 | #f97316 | 7.2 : 1 |
+| Very poor pill | #020617 | #ef4444 | 5.4 : 1 |
+| Severe pill | #ffffff | #b91c1c | 6.5 : 1 |
+| Hazardous pill | #ffffff | #7f1d1d | 10.0 : 1 |
+| Primary button | #ffffff | #0369a1 | 5.9 : 1 |
+| Primary button, hover | #ffffff | #075985 | 7.6 : 1 |
+
+The severe and hazardous fills are too dark to stand out on the panel, so their edge, pill border and strip use #f87171 and #fca5a5. The severity strip is `aria-hidden`; the pill carries the level as text.
 
 ---
 
@@ -78,27 +79,15 @@ To ensure screen reader users receive immediate auditory confirmation when a pla
 
 ---
 
-## 4. Keyboard Navigation Sequence Map
+## 4. Keyboard Navigation Sequence
 
-```
-[ Tab 1: City Input ] 
-       |
-[ Tab 2: AQI Slider / Input ] 
-       |
-[ Tab 3: Infant Checkbox ] -> [ Tab 4: Asthma ] -> [ Tab 5: Senior ] ...
-       |
-[ Tab 6: Cooking Method Radios (Induction / PNG / LPG / Biomass) ]
-       |
-[ Tab 7: Heating Method Radios ]
-       |
-[ Tab 8: Commute Mode Radios ]
-       |
-[ Tab 9: "Generate Clean Air Plan" Primary Button (Enter / Space) ]
-       |
-[ Tab 10: "Copy WhatsApp Advisory" Action Button ]
-       |
-[ Tab 11: "Share Link" Action Button ]
-```
+Focus follows document order:
+
+1. Skip link
+2. Air now: location, detect my location, Live / What-if, refresh or use live AQI, AQI number, AQI slider, data attribution link
+3. Today's plan: copy advisory, advisory language, print
+4. Your home: examples, time of day, home type, cooking, heating, commute, who needs extra care, recalculate, copy a link to these settings
+5. Tools: filter tabs, room clearance fields, AI key field and buttons
 
 ---
 

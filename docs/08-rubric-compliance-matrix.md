@@ -12,8 +12,8 @@ This matrix points each evaluation area to evidence in the repository. It assign
 | Security and privacy | Responsible GenAI use and key handling | `src/js/gemini-service.js`, CSP in `index.html`, `docs/security/01-threat-model-and-safety.md` | No external security review |
 | Efficiency | Small footprint, no runtime dependencies, debounced requests | `package.json`, `.github/workflows/ci.yml` (size gate) | No load or latency benchmark |
 | Testing | Unit, integration, fuzz, browser and end-to-end suites | `test/`, CI workflow | Chromium only |
-| Accessibility | Keyboard use, ARIA announcements | `test/e2e/accessibility.spec.js` | Colour contrast and real screen readers unverified |
-| Usability | Personas, live air quality, shareable advisory, offline use | `index.html`, `src/css/style.css`, `sw.js` | Printed output unverified |
+| Accessibility | Keyboard use, ARIA announcements, 44px targets, computed contrast, heading order | `test/e2e/ui-accessibility.spec.js`, `test/e2e/visual-layout.spec.js` | Contrast computed in Chromium only; real screen readers unverified |
+| Usability | Personas, live air quality, shareable advisory, offline use | `index.html`, `src/css/style.css`, `sw.js` | Printed output checked only in Chromium print emulation |
 
 ## 2. Mandatory Rules Checklist
 

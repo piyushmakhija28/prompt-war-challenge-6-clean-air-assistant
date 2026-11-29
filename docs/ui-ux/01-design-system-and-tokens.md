@@ -47,7 +47,13 @@ Urban smog creates a depressing, hazy ambient environment. The UI philosophy of 
   /* Text Contrast Hierarchy (APCA Verified >= 4.5:1) */
   --text-primary: #f8fafc;
   --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  --text-muted: #94a3b8;
+  --text-accent: #38bdf8;
+  --ink: #020617;
+
+  /* Primary button */
+  --button-primary: #0369a1;
+  --button-primary-hover: #075985;
 
   /* AQI Severity Theme Tokens */
   --aqi-good: #10b981;        /* 0 - 50 */
@@ -56,6 +62,8 @@ Urban smog creates a depressing, hazy ambient environment. The UI philosophy of 
   --aqi-very-poor: #ef4444;   /* 201 - 300 */
   --aqi-severe: #b91c1c;      /* 301 - 400 */
   --aqi-hazardous: #7f1d1d;   /* 401 - 500+ */
+  --aqi-severe-edge: #f87171;    /* edge and strip colour on dark panels */
+  --aqi-hazardous-edge: #fca5a5; /* edge and strip colour on dark panels */
 
   /* Spacing & Elevation Units */
   --space-1: 4px;
@@ -73,25 +81,17 @@ Urban smog creates a depressing, hazy ambient environment. The UI philosophy of 
 
 ---
 
-## 3. Responsive Breakpoint Layout Grid
+## 3. Responsive Layout
 
-```
-+----------------------------------------------------------------------------------------------------+
-|                                    RESPONSIVE VIEWPORT BREAKPOINTS                                 |
-+-------------------+-------------------+-------------------+----------------------------------------+
-| Device Category   | Viewport Width    | Layout Strategy   | Ergonomic Target                       |
-+-------------------+-------------------+-------------------+----------------------------------------+
-| **Mobile**        | $\le 480\text{px}$| Single Column     | - Minimum touch target: $48 \times 48$ |
-|                   |                   | Vertical Stack    | - Bottom navigation thumb zone         |
-|                   |                   |                   | - Collapsible drawer inputs            |
-+-------------------+-------------------+-------------------+----------------------------------------+
-| **Tablet**        | $481 - 768\text{px}$| Two Column Split | - Left: Context Input (40%)           |
-|                   |                   | Sticky Overview   | - Right: Live Clean Air Plan (60%)     |
-+-------------------+-------------------+-------------------+----------------------------------------+
-| **Desktop / Wide**| $\ge 769\text{px}$| Asymmetric Dual   | - Left: Household Profile Matrix (35%) |
-|                   |                   | Card Layout       | - Right: Hourly Schedule + Hacks (65%) |
-+-------------------+-------------------+-------------------+----------------------------------------+
-```
+Document order equals reading order on a phone: header, Air now, Do this now, Today's plan, Impact, Your home, Tools.
+
+| Viewport width | Layout |
+|---|---|
+| Below 860px | One column in document order. Nothing sticky, no collapsed sections |
+| 860px and above | Row 1: Air now and Do this now. Row 2: Today's plan and Impact (fluid) beside Your home (380px). Row 3: Tools across the full width |
+| Below 360px | Cards use 12px padding |
+
+Spacing follows 4, 8, 12, 16, 24 and 32px. Colour feedback transitions last 150ms, there is no entrance animation, and reduced motion disables transitions. In forced-colors mode the severity pill keeps a 2px border. Printing leaves out the controls and the "Your home" panel.
 
 ---
 
@@ -112,8 +112,7 @@ To ensure the interface adheres to fundamental human-computer interaction (HCI) 
 ### 1. Fitts's Law (Target Acquisition Ergonomics):
 $$MT = a + b \log_2\left(1 + \frac{D}{W}\right)$$
 Where $MT$ is movement time, $D$ is distance to target, and $W$ is target width.
-- On mobile handheld viewports ($D \approx 180\text{px}$ thumb reach), setting touch targets to $W \ge 48\text{px}$ guarantees movement time $MT \le 220\text{ms}$.
-- CleanAir Guardian enforces a minimum clickable area of $48 \times 48\text{px}$ on all buttons, radio chips, and toggle cards via `min-height: 48px; min-width: 48px; padding: 12px;`.
+- CleanAir Guardian keeps every button, list, field, radio chip and checkbox card at least $44 \times 44\text{px}$ (`test/e2e/visual-layout.spec.js`).
 
 ### 2. Hick-Hyman Law (Decision Latency Minimization):
 $$RT = b \log_2(n + 1)$$
@@ -123,9 +122,11 @@ Where $RT$ is choice reaction time and $n$ is the number of alternatives.
 
 ### 3. Miller's Law (Cognitive Chunking Invariant):
 - The human working memory capacity is $7 \pm 2$ discrete information chunks.
-- CleanAir Guardian chunks the output advisory plan into exactly **4 distinct functional panels**:
-  1. *Atmospheric Severity & Inversion Phase* (Current state).
-  2. *Vulnerability Shield* (High-risk protection advice).
-  3. *Diurnal Hourly Routine* (Time-shifted action plan).
-  4. *Quantitative Impact Telemetry* (Particulates avoided, cigarette equivalence, $CO_2e$).
+- CleanAir Guardian chunks the screen into **6 named panels**:
+  1. *Air now* (location, AQI, severity level and scale, Live or What-if).
+  2. *Do this now* (the plan slot for the selected time of day, or the next or first one, with its own time).
+  3. *Today's plan* (four time slots and the community advisory).
+  4. *Impact* (PM2.5 avoided with the plan, cigarette equivalent, $CO_2e$).
+  5. *Your home* (examples, time of day, home type, habits, who needs extra care).
+  6. *Tools* (filter, cleaning, room clearance, swaps, optional AI key).
 

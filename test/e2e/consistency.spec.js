@@ -114,15 +114,15 @@ test.describe('on-device consistency', () => {
     const live = liveAqiFor('Delhi NCR');
     const projected = projectDiurnalReading(7.5, live, OBSERVED_AT);
     await expect(badge).toHaveText(
-      `AQI ${projected.effectiveAQI} (${projected.ratio.toFixed(2)}x vs 10:00, Trap)`
+      `AQI ${projected.effectiveAQI} (${projected.ratio.toFixed(2)}x vs 10:00, Trapped)`
     );
 
     await app.timeSlider.fill('10');
-    await expect(badge).toHaveText(`AQI ${live} (1.00x vs 10:00, Trap)`);
+    await expect(badge).toHaveText(`AQI ${live} (1.00x vs 10:00, Trapped)`);
 
     await app.aqiSlider.fill('200');
     const manual = getDiurnalInversion(10, 200);
-    await expect(badge).toHaveText(`AQI ${manual.effectiveAQI} (${manual.multiplier.toFixed(2)}x Trap)`);
+    await expect(badge).toHaveText(`AQI ${manual.effectiveAQI} (${manual.multiplier.toFixed(2)}x Trapped)`);
   });
 
   test('the severity badge, scrubber telemetry and curve follow the AQI', async ({ app, page }) => {
@@ -133,7 +133,7 @@ test.describe('on-device consistency', () => {
       await expect(page.locator('#hero-severity-badge')).toHaveText(severityFor(aqi));
       const { effectiveAQI, multiplier } = getDiurnalInversion(7.5, aqi);
       await expect(page.locator('#label-scrubber-telemetry'))
-        .toHaveText(`AQI ${effectiveAQI} (${multiplier.toFixed(2)}x Trap)`);
+        .toHaveText(`AQI ${effectiveAQI} (${multiplier.toFixed(2)}x Trapped)`);
     }
     await expect(marker).toHaveAttribute('cx', '75');
   });

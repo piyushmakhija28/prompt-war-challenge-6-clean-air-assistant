@@ -5,6 +5,30 @@ All notable changes to the **CleanAir Assistant** (Prompt War Challenge No. 6) w
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-11-29
+
+### Added
+- A "Do this now" card beside the reading: the schedule slot for the selected time of day, or the next or first one, labelled "Next" or "First" and always shown with its own time.
+- A severity scale with a marker, built from the same thresholds as the severity badge.
+- In What-if, the last live reading of the same city is shown beside your value.
+- A layout suite (`test/e2e/visual-layout.spec.js`) covering the first screen, sideways scrolling, 44px targets, computed contrast of all six severity levels, heading order, reduced motion, forced colours and screenshots.
+
+### Changed
+- The screen reads Air now, Do this now, Today's plan, Impact, Your home and Tools. On wide screens Air now and Do this now share the first row, Your home sits beside the plan and Impact, and Tools spans the width.
+- Plain-language labels, including "Today's air and what to do", "Your home", "Start from an example", "Location", "Time of day", "Home type" (without leak values), "Who needs extra care", "PM2.5 you avoid with this plan", "Cigarette equivalent", "Cleaning without stirring up dust", "How fast your room's air clears", "Advisory language" and "Copy a link to these settings".
+- The ventilation action reads "Airing window" on screen; the plan's internal codes are unchanged.
+- The time-of-day reading says "Mixing" or "Trapped", so a high AQI is never labelled "Safe".
+- The advice engine badge moved to the AI key card under Tools.
+- Colour changes fade in 150ms or less, reduced motion turns transitions off, and printing leaves out the controls and "Your home".
+- The service worker cache is `cleanair-guardian-v1.7`.
+
+### Fixed
+- The severity badge and the panel edge take the colour of the current level instead of staying dark red.
+- Low-contrast muted text, primary button, room rating badge and cleaning badge now reach at least 4.5:1.
+- "Today's plan" has the heading its region label refers to, and heading levels no longer skip.
+- Key buttons, unit toggles and the AQI number box are at least 44px, with visible focus rings.
+- The rubric matrix names the accessibility suite that exists.
+
 ## [1.4.0] - 2026-11-29
 
 ### Added
@@ -16,7 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The service worker cache is `cleanair-guardian-v1.6`.
 
 ### Fixed
-- "Skip to main content" no longer resets the household to the default profile in manual mode, and the shareable address is kept.
+- "Skip to main content" no longer resets the household to the default profile in manual mode, and the shareable address is kept (#18).
 - A live link pasted into the open tab no longer labels the value from the link as live, and an unlisted place keeps its "No live feed" message (#17).
 
 ## [1.3.0] - 2026-11-28

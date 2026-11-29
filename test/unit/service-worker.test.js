@@ -26,7 +26,7 @@ describe('service worker precache', () => {
     assert.deepEqual(precached.filter((asset) => asset.startsWith('./src/js/')).sort(), modules.sort());
   });
 
-  test('test_cacheName_currentRelease_isVersion1Point6', () => {
-    assert.match(source, /const CACHE_NAME = 'cleanair-guardian-v1\.6';/);
+  test('test_cacheName_currentRelease_isVersion1Point7', () => {
+    assert.match(source, /const CACHE_NAME = 'cleanair-guardian-v1\.7';/);
   });
 });

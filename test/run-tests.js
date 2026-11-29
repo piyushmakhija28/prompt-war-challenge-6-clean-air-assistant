@@ -399,14 +399,14 @@ assert(isSchemaValid && isInvalidRejected, 'TC-FAC-002', 'PlanFactory.validateSc
 const swPromise = registerServiceWorker('sw.js');
 assert(swPromise instanceof Promise, 'TC-SW-001', 'registerServiceWorker returns a Promise adhering to W3C Service Worker API');
 
-// TC-SW-002: Service Worker v1.6 Network-First cache policy contract
+// TC-SW-002: Service Worker v1.7 Network-First cache policy contract
 const swContent = fs.readFileSync(path.resolve(__dirname, '../sw.js'), 'utf-8');
 assert(
-  swContent.includes('cleanair-guardian-v1.6') &&
+  swContent.includes('cleanair-guardian-v1.7') &&
   swContent.includes('fetch(event.request)') &&
   swContent.includes('caches.open(CACHE_NAME)'),
   'TC-SW-002',
-  'sw.js implements Network-First v1.6 cache synchronization and purge'
+  'sw.js implements Network-First v1.7 cache synchronization and purge'
 );
 
 // TC-A11Y-001: WCAG 2.1 AA APCA contrast ratio verification (ADR-008 & UI-UX 02)

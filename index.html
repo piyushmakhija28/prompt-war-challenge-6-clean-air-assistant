@@ -27,94 +27,193 @@
 
   <!-- Header -->
   <header class="app-header" role="banner">
-    <div>
-      <h1 class="brand-title">CleanAir Guardian <span style="font-weight:400; opacity:0.8;">(VayuRakshak)</span></h1>
-      <p class="brand-subtitle">Winter Smog & Planetary Boundary Layer Navigation Engine</p>
+    <div class="brand">
+      <h1 class="brand-title">CleanAir Guardian <span class="brand-title-native">(VayuRakshak)</span></h1>
+      <p class="brand-subtitle">Today's air and what to do</p>
     </div>
-    <div style="display:flex; align-items:center; gap:8px;">
-      <span id="active-engine-badge" class="badge-engine">INITIALIZING</span>
-      <span id="plan-spinner" class="badge-engine hidden" style="color:#f59e0b; border-color:#f59e0b;" role="status" aria-live="polite">
-        <span class="spinner-ring" aria-hidden="true"></span>
-        <span id="plan-spinner-text">Computing...</span>
-      </span>
-    </div>
+    <span id="plan-spinner" class="badge-engine plan-spinner hidden" role="status" aria-live="polite">
+      <span class="spinner-ring" aria-hidden="true"></span>
+      <span id="plan-spinner-text">Computing...</span>
+    </span>
   </header>
 
   <!-- Status / Degradation Banner -->
   <div id="status-banner" class="status-banner hidden" role="alert"></div>
 
-  <!-- Main Grid -->
+  <!-- Main Grid: document order is the reading order on a narrow screen -->
   <main class="app-main" id="app" role="main">
-    <!-- Left Column: Context Configuration Form -->
-    <section class="glass-panel" aria-labelledby="heading-context">
-      <h2 id="heading-context" style="font-size:1.25rem; font-weight:700; margin-bottom:16px;">Household & Urban Profile</h2>
+    <!-- Air now -->
+    <section id="panel-air" class="glass-panel panel-air" aria-labelledby="heading-air" data-level="SEVERE">
+      <h2 id="heading-air" class="panel-eyebrow">Air now</h2>
+      <h3 id="hero-city" class="hero-city">Delhi NCR</h3>
 
-      <!-- Target Personas Quick Preset Bar (Problem Statement docs/00 §5) -->
-      <fieldset class="form-fieldset" style="margin-bottom:16px;">
-        <legend class="form-legend">Target Personas (Docs 00 §5)</legend>
-        <div style="display:grid; grid-template-columns: repeat(2, 1fr); gap:6px;">
-          <button type="button" class="btn-secondary btn-persona" data-persona="ananya" style="min-height:44px; font-size:11px; padding:4px 6px;">👶 Ananya (Infant)</button>
-          <button type="button" class="btn-secondary btn-persona" data-persona="rajesh" style="min-height:44px; font-size:11px; padding:4px 6px;">🫁 Rajesh (Asthma 68y)</button>
-          <button type="button" class="btn-secondary btn-persona" data-persona="vikram" style="min-height:44px; font-size:11px; padding:4px 6px;">🛵 Vikram (2-Wheeler)</button>
-          <button type="button" class="btn-secondary btn-persona" data-persona="ramesh" style="min-height:44px; font-size:11px; padding:4px 6px;">🦺 Ramesh (Vendor)</button>
+      <div class="location-row">
+        <label for="input-city" class="sr-only">Location</label>
+        <select id="input-city" class="form-select"></select>
+        <button id="btn-detect-location" type="button" class="btn-icon" title="Detect my location" aria-label="Detect my location">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="22" y1="12" x2="18" y2="12"></line>
+            <line x1="6" y1="12" x2="2" y2="12"></line>
+            <line x1="12" y1="6" x2="12" y2="2"></line>
+            <line x1="12" y1="22" x2="12" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <p class="privacy-note location-note">Locating you sends coordinates rounded to about 1 km to Open-Meteo, BigDataCloud and OpenStreetMap.</p>
+
+      <div class="hero-reading">
+        <span class="sr-only">Air Quality Index</span>
+        <span id="hero-aqi-number" class="aqi-large">395</span>
+        <div class="hero-reading-detail">
+          <span class="aqi-caption" aria-hidden="true">AQI</span>
+          <span id="hero-severity-badge" class="severity-pill" data-level="SEVERE">SEVERE</span>
+          <p id="last-live-reading" class="last-live hidden"></p>
         </div>
-      </fieldset>
+      </div>
 
-      <fieldset class="form-fieldset">
-        <legend class="form-legend">Urban Air Basin</legend>
-        <label for="input-city" class="form-label">Location</label>
-        <div style="display:flex; gap:8px; align-items:center;">
-          <select id="input-city" class="form-select" style="flex:1; min-width:0;"></select>
-          <button id="btn-detect-location" type="button" class="btn-icon" title="Detect Nearest Air Basin" aria-label="Detect Nearest Air Basin">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="22" y1="12" x2="18" y2="12"></line>
-              <line x1="6" y1="12" x2="2" y2="12"></line>
-              <line x1="12" y1="6" x2="12" y2="2"></line>
-              <line x1="12" y1="22" x2="12" y2="18"></line>
-            </svg>
+      <div class="severity-scale" aria-hidden="true">
+        <div id="severity-segments" class="severity-segments"></div>
+        <span id="severity-marker" class="severity-marker"></span>
+      </div>
+
+      <span id="aqi-mode-label" class="sr-only">AQI source</span>
+      <div id="aqi-mode-group" class="unit-toggle-group aqi-mode-group" role="group" aria-labelledby="aqi-mode-label" aria-describedby="aqi-mode-hint" data-value-live="false">
+        <button type="button" id="btn-aqi-mode-live" class="btn-unit-toggle btn-aqi-mode" aria-pressed="false" aria-describedby="source-aqi">Live</button>
+        <button type="button" id="btn-aqi-mode-manual" class="btn-unit-toggle btn-aqi-mode active" aria-pressed="true">What-if (manual)</button>
+      </div>
+      <div class="live-aqi-row">
+        <span id="source-aqi" class="source-line" role="status">AQI: Manual</span>
+        <button id="btn-live-aqi" type="button" class="btn-secondary btn-live-aqi">Use live AQI</button>
+      </div>
+      <div class="aqi-input-row">
+        <input type="number" id="input-aqi-number" class="form-input aqi-number-input" min="0" max="999" value="395" aria-label="Exact Ambient Air Quality Index">
+        <input type="range" id="input-aqi-slider" class="range-slider" min="0" max="999" step="1" value="395" aria-label="Ambient Air Quality Index Slider" aria-describedby="aqi-mode-hint">
+      </div>
+      <p id="aqi-mode-hint" class="aqi-mode-hint">Moving the slider or typing switches to What-if. Choosing a location switches to Live.</p>
+      <p class="privacy-note"><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a> (CC BY 4.0). Modelled hourly estimate, not a local sensor reading.</p>
+    </section>
+
+    <!-- Do this now -->
+    <section id="panel-now" class="glass-panel panel-now" aria-labelledby="heading-now">
+      <h2 id="heading-now" class="panel-title">Do this now</h2>
+      <div id="now-card" class="now-card"></div>
+      <p id="source-advice" class="source-line" role="status">Advice: Offline (on-device)</p>
+    </section>
+
+    <div class="column-results">
+      <!-- Today's plan -->
+      <section id="panel-plan" class="glass-panel panel-plan" aria-labelledby="heading-plan">
+        <h2 id="heading-plan" class="panel-title">Today's plan</h2>
+        <p id="hero-inversion-notice" class="inversion-notice">Checking today's air mixing...</p>
+
+        <!-- Diurnal Hourly Schedule -->
+        <h3 class="card-title">Hourly Low-Emission Schedule</h3>
+        <div id="hourly-schedule-container" class="schedule-container"></div>
+
+        <h3 class="card-title">Community Advisory</h3>
+        <div id="advisory-preview" class="advisory-preview" lang="en"></div>
+        <div class="advisory-actions">
+          <button id="btn-copy-advisory" class="btn-secondary advisory-copy" type="button">Share / Copy WhatsApp Advisory</button>
+          <button id="btn-toggle-lang" class="btn-secondary" type="button" title="Switch advisory language">
+            <span aria-hidden="true">🌐</span>
+            <span>Advisory language: <span id="label-current-lang" class="current-lang">English</span></span>
           </button>
+          <button id="btn-print-protocol" class="btn-secondary" type="button" title="Print 1-Page Emergency Action Protocol">🖨️ Print</button>
         </div>
-        <p class="privacy-note">Locating you sends coordinates rounded to about 1 km to Open-Meteo, BigDataCloud and OpenStreetMap.</p>
-      </fieldset>
+      </section>
 
-      <fieldset class="form-fieldset">
-        <legend class="form-legend">Air Quality Index (AQI)</legend>
-        <span id="aqi-mode-label" class="form-label">AQI source</span>
-        <div id="aqi-mode-group" class="unit-toggle-group aqi-mode-group" role="group" aria-labelledby="aqi-mode-label" aria-describedby="aqi-mode-hint" data-value-live="false">
-          <button type="button" id="btn-aqi-mode-live" class="btn-unit-toggle btn-aqi-mode" aria-pressed="false" aria-describedby="source-aqi">Live</button>
-          <button type="button" id="btn-aqi-mode-manual" class="btn-unit-toggle btn-aqi-mode active" aria-pressed="true">What-if (manual)</button>
-        </div>
-        <div class="live-aqi-row">
-          <span id="source-aqi" class="source-line" role="status">AQI: Manual</span>
-          <button id="btn-live-aqi" type="button" class="btn-secondary btn-live-aqi">Use live AQI</button>
-        </div>
-        <p id="aqi-mode-hint" class="aqi-mode-hint">Moving the slider or typing switches to What-if. Choosing a location switches to Live.</p>
-        <div class="form-label" style="display:flex; justify-content:space-between; align-items:center;">
-          <span>Ambient AQI</span>
-          <div style="display:flex; align-items:center; gap:6px;">
-            <input type="number" id="input-aqi-number" class="form-input" style="width:72px; text-align:right; font-family:monospace; font-weight:700; color:#38bdf8; padding:3px 6px; min-height:30px; font-size:14px;" min="0" max="999" value="395" aria-label="Exact Ambient Air Quality Index">
-            <span style="font-size:11px; color:#94a3b8;">AQI</span>
+      <!-- Impact -->
+      <section id="panel-impact" class="glass-panel panel-impact" aria-labelledby="heading-impact">
+        <h2 id="heading-impact" class="panel-title">Impact</h2>
+
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div id="metric-pm25-avoided" class="metric-value">-- µg</div>
+            <div class="metric-label">PM2.5 you avoid with this plan</div>
+          </div>
+          <div class="metric-card">
+            <div id="metric-cigarettes-avoided" class="metric-value">--</div>
+            <div class="metric-label">Cigarette equivalent</div>
+          </div>
+          <div class="metric-card">
+            <div id="metric-carbon-saved" class="metric-value">-- kg</div>
+            <div class="metric-label">CO₂e You Could Save</div>
+          </div>
+          <div class="metric-card">
+            <div id="metric-protection-score" class="metric-value">--%</div>
+            <div class="metric-label">Protection Score</div>
           </div>
         </div>
-        <input type="range" id="input-aqi-slider" class="range-slider" min="0" max="999" step="1" value="395" aria-label="Ambient Air Quality Index Slider" aria-describedby="aqi-mode-hint">
-        <p class="privacy-note"><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a> (CC BY 4.0). Modelled hourly estimate, not a local sensor reading.</p>
+
+        <!-- Comparative Inhaled Dose Exposure Gauge -->
+        <div class="card exposure-comparison-card">
+          <div class="card-header">
+            <h3 class="card-title">What you breathe: without and with the plan</h3>
+            <div class="badge-row">
+              <span id="badge-shield-delta" class="badge-shield-delta">Saved: --</span>
+              <span id="badge-shield-reduction" class="badge-engine badge-reduction">-- Inhaled Dose</span>
+            </div>
+          </div>
+          <div class="gauge-row">
+            <div class="gauge-labels">
+              <span id="label-unshielded-desc">🔴 Unshielded Exposure</span>
+              <span id="text-unshielded-dose" class="gauge-value gauge-value-red">--</span>
+            </div>
+            <div class="gauge-bar-bg">
+              <div id="bar-unshielded-dose" class="gauge-bar-fill fill-red" style="width:100%;"></div>
+            </div>
+          </div>
+          <div class="gauge-row">
+            <div class="gauge-labels">
+              <span id="label-protected-desc">🟢 With CleanAir Plan</span>
+              <span id="text-protected-dose" class="gauge-value gauge-value-green">--</span>
+            </div>
+            <div class="gauge-bar-bg">
+              <div id="bar-protected-dose" class="gauge-bar-fill fill-green" style="width:100%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Per-choice impact explanation -->
+        <div class="card exposure-comparison-card">
+          <h3 id="heading-impact-breakdown" class="card-title impact-breakdown-title">How Your Choices Change the Impact</h3>
+          <p id="impact-contributions" class="impact-contributions"></p>
+          <ul id="impact-breakdown-container" class="impact-breakdown-list"></ul>
+          <p class="source-line">Planning estimates from the app's exposure model, not measurements.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- Your home -->
+    <section id="panel-home" class="glass-panel panel-home" aria-labelledby="heading-context">
+      <h2 id="heading-context" class="panel-title">Your home</h2>
+
+      <!-- Target Personas Quick Preset Bar (Problem Statement docs/00 §5) -->
+      <fieldset class="form-fieldset">
+        <legend class="form-legend">Start from an example</legend>
+        <div class="persona-grid">
+          <button type="button" class="btn-secondary btn-persona" data-persona="ananya">👶 Ananya (Infant)</button>
+          <button type="button" class="btn-secondary btn-persona" data-persona="rajesh">🫁 Rajesh (Asthma 68y)</button>
+          <button type="button" class="btn-secondary btn-persona" data-persona="vikram">🛵 Vikram (2-Wheeler)</button>
+          <button type="button" class="btn-secondary btn-persona" data-persona="ramesh">🦺 Ramesh (Vendor)</button>
+        </div>
       </fieldset>
 
       <fieldset class="form-fieldset">
-        <legend class="form-legend">Diurnal Inversion Scrubber</legend>
+        <legend class="form-legend">Time of day</legend>
         <div class="form-label">
-          <span>Simulated Time of Day</span>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <span id="label-time-value" style="font-family:monospace; font-weight:700; color:#38bdf8;">07:30</span>
+          <span>Simulated time</span>
+          <div class="time-readout">
+            <span id="label-time-value" class="value-readout">07:30</span>
             <span id="label-scrubber-telemetry" class="scrubber-telemetry-badge">AQI --</span>
           </div>
         </div>
-        <input type="range" id="input-time-slider" class="range-slider" min="0" max="23.75" step="0.25" value="7.5" aria-label="Diurnal Time Scrubber">
-        
+        <input type="range" id="input-time-slider" class="range-slider" min="0" max="23.75" step="0.25" value="7.5" aria-label="Time of day">
+
         <!-- Continuous Analytical 24-Hour Inversion Spline Curve -->
-        <div class="diurnal-curve-wrapper" style="margin-top:8px; margin-bottom:4px; position:relative;">
-          <svg id="svg-diurnal-spline" viewBox="0 0 240 40" style="width:100%; height:40px; overflow:visible;" aria-label="24-Hour Atmospheric Boundary Layer Inversion Curve">
+        <div class="diurnal-curve-wrapper">
+          <svg id="svg-diurnal-spline" class="diurnal-spline" viewBox="0 0 240 40" aria-label="Curve of how much air is trapped over 24 hours">
             <defs>
               <linearGradient id="curveGradient" x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0%" stop-color="#818cf8"/>
@@ -128,10 +227,10 @@
             <circle id="svg-spline-marker" cx="75" cy="20" r="4.5" fill="#ffffff" stroke="#38bdf8" stroke-width="2"/>
           </svg>
         </div>
-        
+
         <!-- Interactive SVG Diurnal Inversion Bar -->
-        <div style="margin-top:4px;">
-          <svg id="svg-diurnal-bar" viewBox="0 0 240 24" style="width:100%; height:24px; border-radius:6px; overflow:hidden;" aria-label="24-Hour Diurnal Inversion Timeline">
+        <div class="diurnal-timeline">
+          <svg id="svg-diurnal-bar" class="diurnal-bar" viewBox="0 0 240 24" aria-label="24-hour timeline of trapped and mixing air">
             <rect x="0" y="0" width="60" height="24" fill="#6366f1" opacity="0.8"></rect>
             <rect x="60" y="0" width="35" height="24" fill="#b91c1c" opacity="0.9"></rect>
             <rect x="95" y="0" width="30" height="24" fill="#f59e0b" opacity="0.85"></rect>
@@ -143,21 +242,21 @@
           </svg>
           <div class="timeline-axis-labels">
             <span class="timeline-axis-label timeline-label-0">00:00</span>
-            <span class="timeline-axis-label timeline-label-6">06:00 Trap</span>
-            <span class="timeline-axis-label timeline-label-12">12:30 Safe</span>
-            <span class="timeline-axis-label timeline-label-18">18:00 Trap</span>
+            <span class="timeline-axis-label timeline-label-6">06:00 <span class="timeline-phase">Trapped</span></span>
+            <span class="timeline-axis-label timeline-label-12">12:30 <span class="timeline-phase">Mixing</span></span>
+            <span class="timeline-axis-label timeline-label-18">18:00 <span class="timeline-phase">Trapped</span></span>
             <span class="timeline-axis-label timeline-label-24">24:00</span>
           </div>
         </div>
       </fieldset>
 
       <fieldset class="form-fieldset">
-        <legend class="form-legend">Building Envelope & Infiltration</legend>
-        <label for="select-housing-type" class="form-label">Structure Type</label>
+        <legend class="form-legend">Home type</legend>
+        <label for="select-housing-type" class="sr-only">Home type</label>
         <select id="select-housing-type" class="form-select">
-          <option value="sealed_apartment">Sealed Modern Apartment (α = 0.40)</option>
-          <option value="standard_flat" selected>Standard Residential Flat (α = 0.65)</option>
-          <option value="drafty_home">Drafty / Unsealed Home (α = 0.85)</option>
+          <option value="sealed_apartment">Sealed Modern Apartment</option>
+          <option value="standard_flat" selected>Standard Residential Flat</option>
+          <option value="drafty_home">Drafty / Unsealed Home</option>
         </select>
       </fieldset>
 
@@ -207,7 +306,7 @@
 
       <fieldset class="form-fieldset">
         <legend class="form-legend">Commute Mode & Distance</legend>
-        <div class="radio-chip-grid" style="margin-bottom:8px;">
+        <div class="radio-chip-grid commute-grid">
           <label class="radio-chip-label">
             <input type="radio" name="radio-commute" value="walk_cycle" class="input-radio">
             <span>Walk/Cycle</span>
@@ -227,13 +326,13 @@
         </div>
         <div class="form-label">
           <span>One-Way Distance</span>
-          <span id="label-commute-km" style="font-family:monospace; font-weight:700; color:#38bdf8;">14 km</span>
+          <span id="label-commute-km" class="value-readout">14 km</span>
         </div>
         <input type="range" id="input-commute-km" class="range-slider" min="1" max="50" step="1" value="14" aria-label="Commute Distance in Kilometers">
       </fieldset>
 
       <fieldset class="form-fieldset">
-        <legend class="form-legend">Vulnerability Shield</legend>
+        <legend class="form-legend">Who needs extra care</legend>
         <div class="checkbox-grid">
           <label class="checkbox-label">
             <input type="checkbox" class="checkbox-input input-vuln-checkbox" data-bit="1" checked>
@@ -258,244 +357,161 @@
         </div>
       </fieldset>
 
-      <div style="margin-top:24px; display:flex; flex-direction:column; gap:10px;">
+      <div class="home-actions">
         <button id="btn-generate-plan" class="btn-primary" type="button">
           <span>Recalculate Clean Air Plan</span>
         </button>
-        <button id="btn-copy-advisory" class="btn-secondary" type="button">
-          Share / Copy WhatsApp Advisory
-        </button>
-        <div style="display:grid; grid-template-columns: 2fr 1fr 1fr; gap:8px;">
-          <button id="btn-toggle-lang" class="btn-secondary" type="button" style="min-height:44px; font-size:12px; padding:4px 8px; display:flex; align-items:center; justify-content:center; gap:4px;" title="Switch Advisory Language">
-            🌐 <span id="label-current-lang" style="font-weight:700; color:#38bdf8;">English</span> (हिन्दी)
-          </button>
-          <button id="btn-copy-link" class="btn-secondary" type="button" style="min-height:44px; padding:0 8px; font-size:12px; display:flex; align-items:center; justify-content:center; gap:4px;" title="Copy 5-byte Sharable State URL (Tab 11)">
-            🔗 Link
-          </button>
-          <button id="btn-print-protocol" class="btn-secondary" type="button" style="min-height:44px; padding:0 8px; font-size:12px; display:flex; align-items:center; justify-content:center; gap:4px;" title="Print 1-Page Emergency Action Protocol">
-            🖨️ Print
-          </button>
-        </div>
-      </div>
-
-      <!-- Ephemeral Gemini Key Drawer -->
-      <div class="key-drawer">
-        <h3 style="font-size:0.875rem; font-weight:600; margin-bottom:8px; color:#94a3b8;">Google Gemini AI Settings</h3>
-        <form id="form-gemini-key" style="margin:0; padding:0;">
-          <input type="password" id="input-gemini-key" class="form-input" aria-label="Gemini API key" placeholder="Paste Gemini API Key (AIzaSy...)" autocomplete="off">
-          <div style="display:flex; gap:8px; margin-top:8px;">
-            <button id="btn-save-key" class="btn-secondary" type="button" style="min-height:38px; padding:6px 12px;">Activate (In-Memory)</button>
-            <button id="btn-clear-key" class="btn-secondary" type="button" style="min-height:38px; padding:6px 12px; color:#f87171;">Purge Key</button>
-          </div>
-        </form>
-        <p class="privacy-note">Your key is sent only to the Google Gemini API.</p>
-        <p id="key-status-text" class="key-status" role="status">🔒 100% Ephemeral: Held in volatile RAM. Never saved to disk, server, or localStorage.</p>
+        <button id="btn-copy-link" class="btn-secondary" type="button" title="Copy a link to these settings">🔗 Copy a link to these settings</button>
       </div>
     </section>
 
-    <!-- Right Column: Live Plan & Quantitative Telemetry -->
-    <section class="glass-panel" aria-labelledby="heading-plan">
-      <!-- Severity Overview -->
-      <div class="hero-overview">
-        <div class="hero-header">
-          <span id="hero-aqi-number" class="aqi-large">395</span>
-          <span id="hero-severity-badge" class="severity-pill">SEVERE</span>
-        </div>
-        <p id="hero-inversion-notice" class="inversion-notice">Checking today's air mixing...</p>
-        <p id="source-advice" class="source-line" role="status">Advice: Offline (on-device)</p>
-      </div>
-
-      <!-- Telemetry Metrics Grid -->
-      <div class="metrics-grid">
-        <div class="metric-card">
-          <div id="metric-pm25-avoided" class="metric-value">-- µg</div>
-          <div class="metric-label">PM2.5 Avoided</div>
-        </div>
-        <div class="metric-card">
-          <div id="metric-cigarettes-avoided" class="metric-value">--</div>
-          <div class="metric-label">Cigarettes Eq.</div>
-        </div>
-        <div class="metric-card">
-          <div id="metric-carbon-saved" class="metric-value">-- kg</div>
-          <div class="metric-label">CO₂e You Could Save</div>
-        </div>
-        <div class="metric-card">
-          <div id="metric-protection-score" class="metric-value">--%</div>
-          <div class="metric-label">Protection Score</div>
-        </div>
-      </div>
-
-      <!-- Comparative Inhaled Dose Exposure Gauge -->
-      <div class="exposure-comparison-card" aria-label="Comparative Exposure Reduction">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:6px;">
-          <h4 style="font-size:0.875rem; font-weight:700; color:#e2e8f0; text-transform:uppercase; letter-spacing:0.05em; margin:0;">Inhaled Particulate Shield Comparison</h4>
-          <div style="display:flex; align-items:center; gap:6px;">
-            <span id="badge-shield-delta" class="badge-shield-delta">Saved: --</span>
-            <span id="badge-shield-reduction" class="badge-engine" style="color:#10b981; border-color:#10b981; font-weight:700;">-- Inhaled Dose</span>
+    <!-- Tools -->
+    <section id="panel-tools" class="glass-panel panel-tools" aria-labelledby="heading-tools">
+      <h2 id="heading-tools" class="panel-title">Tools</h2>
+      <div class="tools-grid">
+        <!-- Verified DIY IAQ Hack -->
+        <div class="card iaq-box">
+          <div class="hack-tab-bar" role="tablist" aria-label="Selectable DIY Air Quality Hacks">
+            <button type="button" class="hack-tab-btn active" data-hack="corsi_rosenthal" role="tab" aria-selected="true">CR Box (273 CFM)</button>
+            <button type="button" class="hack-tab-btn" data-hack="pc_fan_stealth" role="tab" aria-selected="false" tabindex="-1">PC Fan (85 CFM)</button>
+            <button type="button" class="hack-tab-btn" data-hack="wet_towel_emergency" role="tab" aria-selected="false" tabindex="-1">Wet Towel (Stopgap)</button>
+            <button type="button" class="hack-tab-btn" data-hack="kitchen_vent_scrub" role="tab" aria-selected="false" tabindex="-1">Vent Scrub (180 CFM)</button>
           </div>
-        </div>
-        <!-- Unshielded Bar -->
-        <div style="margin-bottom:12px;">
-          <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px; color:#cbd5e1;">
-            <span id="label-unshielded-desc">🔴 Unshielded Exposure</span>
-            <span id="text-unshielded-dose" style="font-family:monospace; font-weight:700; color:#f87171;">--</span>
-          </div>
-          <div class="gauge-bar-bg">
-            <div id="bar-unshielded-dose" class="gauge-bar-fill fill-red" style="width:100%;"></div>
-          </div>
-        </div>
-        <!-- Protected Bar -->
-        <div>
-          <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px; color:#cbd5e1;">
-            <span id="label-protected-desc">🟢 With CleanAir Plan</span>
-            <span id="text-protected-dose" style="font-family:monospace; font-weight:700; color:#34d399;">--</span>
-          </div>
-          <div class="gauge-bar-bg">
-            <div id="bar-protected-dose" class="gauge-bar-fill fill-green" style="width:100%;"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Per-choice impact explanation -->
-      <div class="exposure-comparison-card" aria-labelledby="heading-impact-breakdown">
-        <h4 id="heading-impact-breakdown" class="impact-breakdown-title">How Your Choices Change the Impact</h4>
-        <p id="impact-contributions" class="impact-contributions"></p>
-        <ul id="impact-breakdown-container" class="impact-breakdown-list"></ul>
-        <p class="source-line">Planning estimates from the app's exposure model, not measurements.</p>
-      </div>
-
-      <h3 style="font-size:1.125rem; font-weight:700; margin-bottom:12px;">Community Advisory</h3>
-      <div id="advisory-preview" class="advisory-preview" lang="en"></div>
-
-      <!-- Diurnal Hourly Schedule -->
-      <h3 style="font-size:1.125rem; font-weight:700; margin-bottom:12px;">Hourly Low-Emission Schedule</h3>
-      <div id="hourly-schedule-container" class="schedule-container"></div>
-
-      <!-- Verified DIY IAQ Hack -->
-      <div class="iaq-box">
-        <div class="hack-tab-bar" role="tablist" aria-label="Selectable DIY Air Quality Hacks">
-          <button type="button" class="hack-tab-btn active" data-hack="corsi_rosenthal" role="tab" aria-selected="true">CR Box (273 CFM)</button>
-          <button type="button" class="hack-tab-btn" data-hack="pc_fan_stealth" role="tab" aria-selected="false" tabindex="-1">PC Fan (85 CFM)</button>
-          <button type="button" class="hack-tab-btn" data-hack="wet_towel_emergency" role="tab" aria-selected="false" tabindex="-1">Wet Towel (Stopgap)</button>
-          <button type="button" class="hack-tab-btn" data-hack="kitchen_vent_scrub" role="tab" aria-selected="false" tabindex="-1">Vent Scrub (180 CFM)</button>
-        </div>
-        <div class="iaq-header" style="margin-top:12px;">
-          <span id="iaq-hack-title" class="iaq-title">DIY Corsi-Rosenthal Box</span>
-          <div class="iaq-badges">
-            <span id="iaq-hack-cadr" class="iaq-badge">CADR: 273 CFM</span>
-            <span id="iaq-hack-cost" class="iaq-badge">Cost: --</span>
-          </div>
-        </div>
-        <h5 style="font-size:11px; text-transform:uppercase; color:#94a3b8; margin:8px 0 4px 0; font-weight:700;">Required Materials</h5>
-        <ul id="iaq-hack-materials" style="margin:0 0 10px 18px; padding:0; font-size:12px; color:#cbd5e1;"></ul>
-        <h5 style="font-size:11px; text-transform:uppercase; color:#94a3b8; margin:8px 0 4px 0; font-weight:700;">Assembly Steps</h5>
-        <ol id="iaq-hack-steps" class="iaq-steps-list"></ol>
-      </div>
-
-      <!-- IAQ Surface Cleaning & Resuspension Protocol (PRD FR-06) -->
-      <div id="card-cleaning-protocol" class="iaq-box" style="margin-top:16px;" aria-labelledby="heading-cleaning-protocol">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
-          <h4 id="heading-cleaning-protocol" style="font-size:0.95rem; font-weight:700; color:#38bdf8; margin:0;">IAQ Cleaning & Resuspension Shield (FR-06)</h4>
-          <span id="badge-cleaning-status" class="iaq-badge" style="background:#ef4444; color:#ffffff;">DRY SWEEPING PROHIBITED</span>
-        </div>
-        <p id="cleaning-warning-text" style="font-size:12px; color:#fca5a5; margin:0 0 8px 0; line-height:1.4;"></p>
-        <div style="background:rgba(255,255,255,0.04); padding:10px 12px; border-radius:6px; border-left:3px solid #38bdf8;">
-          <p id="cleaning-rec-text" style="font-size:12px; color:#e2e8f0; margin:0 0 6px 0; font-weight:500;"></p>
-          <div style="font-size:11px; color:#94a3b8; font-family:monospace;">
-            <span style="color:#38bdf8; font-weight:700;">Formula: </span><span id="cleaning-formula-text">0.1% surfactant (1 tsp per 5L water)</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Dynamic Custom Room CADR Clearance Calculator -->
-      <div class="cadr-calculator-card" aria-labelledby="heading-cadr-calc">
-        <div class="cadr-header-row">
-          <div>
-            <h4 id="heading-cadr-calc" style="font-size:0.95rem; font-weight:700; color:#38bdf8; margin:0 0 2px 0;">Custom Room CADR Clearance Estimator</h4>
-            <div id="cadr-room-volume" class="cadr-volume-badge">Volume: 1,512 ft³ (42.8 m³)</div>
-          </div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <div class="unit-toggle-group" role="group" aria-label="Room Dimension Units">
-              <button type="button" id="btn-unit-ft" class="btn-unit-toggle active" aria-pressed="true">ft</button>
-              <button type="button" id="btn-unit-m" class="btn-unit-toggle" aria-pressed="false">m</button>
+          <div class="iaq-header">
+            <h3 id="iaq-hack-title" class="iaq-title">DIY Corsi-Rosenthal Box</h3>
+            <div class="iaq-badges">
+              <span id="iaq-hack-cadr" class="iaq-badge">CADR: 273 CFM</span>
+              <span id="iaq-hack-cost" class="iaq-badge">Cost: --</span>
             </div>
-            <span id="badge-cadr-ach" class="iaq-badge" style="background:#0284c7; color:#ffffff;">10.8 ACH</span>
-            <span id="badge-cadr-guideline" class="iaq-badge" style="background:#059669; color:#ffffff;">CDC Target</span>
           </div>
+          <h4 class="iaq-subtitle">Required Materials</h4>
+          <ul id="iaq-hack-materials" class="iaq-materials-list"></ul>
+          <h4 class="iaq-subtitle">Assembly Steps</h4>
+          <ol id="iaq-hack-steps" class="iaq-steps-list"></ol>
         </div>
 
-        <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; margin-bottom:10px;">
-          <div>
-            <label for="input-room-l" id="label-room-l" class="form-label" style="font-size:11px; margin-bottom:4px;">Length (ft)</label>
-            <input type="number" id="input-room-l" class="form-input" style="padding:6px 8px; font-size:13px; min-height:48px;" value="14" min="1" max="100" step="0.1">
+        <!-- IAQ Surface Cleaning & Resuspension Protocol (PRD FR-06) -->
+        <div id="card-cleaning-protocol" class="card iaq-box">
+          <div class="card-header">
+            <h3 id="heading-cleaning-protocol" class="card-title">Cleaning without stirring up dust</h3>
+            <span id="badge-cleaning-status" class="iaq-badge cleaning-badge" data-state="warning">DRY SWEEPING PROHIBITED</span>
           </div>
-          <div>
-            <label for="input-room-w" id="label-room-w" class="form-label" style="font-size:11px; margin-bottom:4px;">Width (ft)</label>
-            <input type="number" id="input-room-w" class="form-input" style="padding:6px 8px; font-size:13px; min-height:48px;" value="12" min="1" max="100" step="0.1">
-          </div>
-          <div>
-            <label for="input-room-h" id="label-room-h" class="form-label" style="font-size:11px; margin-bottom:4px;">Height (ft)</label>
-            <input type="number" id="input-room-h" class="form-input" style="padding:6px 8px; font-size:13px; min-height:48px;" value="9" min="1" max="50" step="0.1">
-          </div>
-        </div>
-
-        <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-            <label for="select-cadr-device" class="form-label" style="font-size:11px; margin:0; white-space:nowrap;">Air Cleaner Device:</label>
-            <select id="select-cadr-device" class="form-select" style="padding:4px 8px; font-size:12px; height:auto; min-height:48px; flex:1;">
-              <option value="273" selected>DIY Corsi-Rosenthal Box (273 CFM)</option>
-              <option value="120">Standard Bedroom HEPA (120 CFM)</option>
-              <option value="85">12V PC-Fan Mini Box (85 CFM)</option>
-              <option value="450">Commercial Large Air Purifier (450 CFM)</option>
-              <option value="180">Kitchen Exhaust Scrubber (180 CFM)</option>
-              <option value="30">Emergency Wet Towels (rough 30 CFM)</option>
-              <option value="custom">Custom Clean Air Delivery Rate (CFM)...</option>
-            </select>
-          </div>
-          <div id="container-cadr-custom" style="display:none; align-items:center; gap:8px;">
-            <label for="input-cadr-custom" class="form-label" style="font-size:11px; margin:0; white-space:nowrap;">Custom CFM:</label>
-            <input type="number" id="input-cadr-custom" class="form-input" style="padding:6px 8px; font-size:13px; min-height:48px; width:120px;" placeholder="e.g. 200" min="5" max="2000" step="1">
-          </div>
-        </div>
-
-        <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; text-align:center; margin-bottom:12px;">
-          <div style="background:rgba(255,255,255,0.05); padding:8px 4px; border-radius:6px; border:1px solid rgba(255,255,255,0.08);">
-            <div id="cadr-t50" style="font-family:monospace; font-weight:700; color:#38bdf8; font-size:14px;">3.7 min</div>
-            <div style="font-size:10px; color:#94a3b8; margin-top:2px;">50% Clearance</div>
-          </div>
-          <div style="background:rgba(255,255,255,0.05); padding:8px 4px; border-radius:6px; border:1px solid rgba(255,255,255,0.08);">
-            <div id="cadr-t90" style="font-family:monospace; font-weight:700; color:#f59e0b; font-size:14px;">12.2 min</div>
-            <div style="font-size:10px; color:#94a3b8; margin-top:2px;">90% Clearance</div>
-          </div>
-          <div style="background:rgba(255,255,255,0.05); padding:8px 4px; border-radius:6px; border:1px solid rgba(255,255,255,0.08);">
-            <div id="cadr-t99" style="font-family:monospace; font-weight:700; color:#10b981; font-size:14px;">24.4 min</div>
-            <div style="font-size:10px; color:#94a3b8; margin-top:2px;">99% Clearance</div>
-          </div>
-        </div>
-
-        <!-- Exponential Decay Clearance Timeline Bar -->
-        <div class="cadr-decay-bar-container">
-          <div class="cadr-decay-track">
-            <div class="cadr-decay-fill"></div>
-            <div class="cadr-decay-marker cadr-decay-marker-50" title="50% Decay (ln 2 / ln 100)">
-              <div class="cadr-decay-pin" style="background:#38bdf8;"></div>
-              <div class="cadr-decay-label">50%</div>
-            </div>
-            <div class="cadr-decay-marker cadr-decay-marker-90" title="90% Decay (ln 10 / ln 100)">
-              <div class="cadr-decay-pin" style="background:#f59e0b;"></div>
-              <div class="cadr-decay-label">90%</div>
-            </div>
-            <div class="cadr-decay-marker cadr-decay-marker-99" title="99% Clearance">
-              <div class="cadr-decay-pin" style="background:#10b981;"></div>
-              <div class="cadr-decay-label">99%</div>
+          <p id="cleaning-warning-text" class="cleaning-warning"></p>
+          <div class="cleaning-callout">
+            <p id="cleaning-rec-text" class="cleaning-recommendation"></p>
+            <div class="cleaning-formula">
+              <span class="cleaning-formula-label">Formula: </span><span id="cleaning-formula-text">0.1% surfactant (1 tsp per 5L water)</span>
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- Sustainable Alternatives -->
-      <h3 style="font-size:1.125rem; font-weight:700; margin-bottom:12px;">Sustainable Lifestyle Shifts</h3>
-      <div id="alternatives-container" class="alt-container"></div>
+        <!-- Dynamic Custom Room CADR Clearance Calculator -->
+        <div class="card cadr-calculator-card">
+          <div class="card-header">
+            <div>
+              <h3 id="heading-cadr-calc" class="card-title">How fast your room's air clears</h3>
+              <div id="cadr-room-volume" class="cadr-volume-badge">Volume: 1,512 ft³ (42.8 m³)</div>
+            </div>
+            <div class="badge-row">
+              <div class="unit-toggle-group" role="group" aria-label="Room Dimension Units">
+                <button type="button" id="btn-unit-ft" class="btn-unit-toggle active" aria-pressed="true">ft</button>
+                <button type="button" id="btn-unit-m" class="btn-unit-toggle" aria-pressed="false">m</button>
+              </div>
+              <span id="badge-cadr-ach" class="iaq-badge badge-cadr-ach">10.8 ACH</span>
+              <span id="badge-cadr-guideline" class="iaq-badge badge-cadr-guideline">CDC Target</span>
+            </div>
+          </div>
+
+          <div class="room-fields">
+            <div>
+              <label for="input-room-l" id="label-room-l" class="form-label field-label">Length (ft)</label>
+              <input type="number" id="input-room-l" class="form-input" value="14" min="1" max="100" step="0.1">
+            </div>
+            <div>
+              <label for="input-room-w" id="label-room-w" class="form-label field-label">Width (ft)</label>
+              <input type="number" id="input-room-w" class="form-input" value="12" min="1" max="100" step="0.1">
+            </div>
+            <div>
+              <label for="input-room-h" id="label-room-h" class="form-label field-label">Height (ft)</label>
+              <input type="number" id="input-room-h" class="form-input" value="9" min="1" max="50" step="0.1">
+            </div>
+          </div>
+
+          <div class="cadr-devices">
+            <div class="cadr-device-row">
+              <label for="select-cadr-device" class="form-label field-label">Air Cleaner Device:</label>
+              <select id="select-cadr-device" class="form-select">
+                <option value="273" selected>DIY Corsi-Rosenthal Box (273 CFM)</option>
+                <option value="120">Standard Bedroom HEPA (120 CFM)</option>
+                <option value="85">12V PC-Fan Mini Box (85 CFM)</option>
+                <option value="450">Commercial Large Air Purifier (450 CFM)</option>
+                <option value="180">Kitchen Exhaust Scrubber (180 CFM)</option>
+                <option value="30">Emergency Wet Towels (rough 30 CFM)</option>
+                <option value="custom">Custom Clean Air Delivery Rate (CFM)...</option>
+              </select>
+            </div>
+            <div id="container-cadr-custom" class="cadr-device-row" style="display:none;">
+              <label for="input-cadr-custom" class="form-label field-label">Custom CFM:</label>
+              <input type="number" id="input-cadr-custom" class="form-input cadr-custom-input" placeholder="e.g. 200" min="5" max="2000" step="1">
+            </div>
+          </div>
+
+          <div class="clearance-grid">
+            <div class="clearance-cell">
+              <div id="cadr-t50" class="clearance-value clearance-50">3.7 min</div>
+              <div class="clearance-label">50% Clearance</div>
+            </div>
+            <div class="clearance-cell">
+              <div id="cadr-t90" class="clearance-value clearance-90">12.2 min</div>
+              <div class="clearance-label">90% Clearance</div>
+            </div>
+            <div class="clearance-cell">
+              <div id="cadr-t99" class="clearance-value clearance-99">24.4 min</div>
+              <div class="clearance-label">99% Clearance</div>
+            </div>
+          </div>
+
+          <!-- Exponential Decay Clearance Timeline Bar -->
+          <div class="cadr-decay-bar-container">
+            <div class="cadr-decay-track">
+              <div class="cadr-decay-fill"></div>
+              <div class="cadr-decay-marker cadr-decay-marker-50" title="50% Decay (ln 2 / ln 100)">
+                <div class="cadr-decay-pin"></div>
+                <div class="cadr-decay-label">50%</div>
+              </div>
+              <div class="cadr-decay-marker cadr-decay-marker-90" title="90% Decay (ln 10 / ln 100)">
+                <div class="cadr-decay-pin"></div>
+                <div class="cadr-decay-label">90%</div>
+              </div>
+              <div class="cadr-decay-marker cadr-decay-marker-99" title="99% Clearance">
+                <div class="cadr-decay-pin"></div>
+                <div class="cadr-decay-label">99%</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sustainable Alternatives -->
+        <div class="card swaps-card">
+          <h3 class="card-title">Sustainable Lifestyle Shifts</h3>
+          <div id="alternatives-container" class="alt-container"></div>
+        </div>
+
+        <!-- Ephemeral Gemini Key Drawer -->
+        <div class="card key-drawer">
+          <h3 class="card-title">Google Gemini AI Settings</h3>
+          <form id="form-gemini-key" class="key-form">
+            <input type="password" id="input-gemini-key" class="form-input" aria-label="Gemini API key" placeholder="Paste Gemini API Key (AIzaSy...)" autocomplete="off">
+            <div class="key-actions">
+              <button id="btn-save-key" class="btn-secondary" type="button">Activate (In-Memory)</button>
+              <button id="btn-clear-key" class="btn-secondary btn-danger" type="button">Purge Key</button>
+            </div>
+          </form>
+          <p class="privacy-note">Your key is sent only to the Google Gemini API.</p>
+          <p id="key-status-text" class="key-status" role="status">🔒 100% Ephemeral: Held in volatile RAM. Never saved to disk, server, or localStorage.</p>
+          <p class="engine-line">Advice engine: <span id="active-engine-badge" class="badge-engine">INITIALIZING</span></p>
+        </div>
+      </div>
     </section>
   </main>
 

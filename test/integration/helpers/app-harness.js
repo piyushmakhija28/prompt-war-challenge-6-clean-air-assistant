@@ -166,7 +166,7 @@ export function installStatusElements() {
   };
   const ids = ['status-banner', 'key-status-text', 'btn-generate-plan', 'plan-spinner',
     'plan-spinner-text', 'source-advice', 'source-aqi', 'btn-live-aqi', 'aqi-mode-group',
-    'btn-aqi-mode-live', 'btn-aqi-mode-manual'];
+    'btn-aqi-mode-live', 'btn-aqi-mode-manual', 'last-live-reading'];
   const registry = Object.fromEntries(ids.map((id) => [id, element()]));
   globalThis.document = { getElementById: (id) => registry[id] ?? null };
   return registry;

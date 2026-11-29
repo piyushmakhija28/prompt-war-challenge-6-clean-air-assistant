@@ -3,7 +3,7 @@
 
 **Document Identifier:** SRS-PW-CHALLENGE-6-V1.0  
 **Standard:** IEEE 29148-2018 Standard for Software Requirements Engineering  
-**Version:** 1.4.0  
+**Version:** 1.5.0  
 **Status:** Approved by Anti-Hallucination Gate 2  
 **Target Platform:** Google Gemini API / Pure Web Runtime  
 
@@ -47,6 +47,10 @@ CleanAir Guardian ingests real-time localized environmental data (AQI, PM2.5, PM
 - **FR-19 (Tailored Offline Advice):** The system SHALL vary on-device routines and advisories by air quality band, vulnerability, housing, cooking, heating, commute and hack, and SHALL NOT advise sealing windows or wearing an N95 on a clean-air day. Priority: High. Source: GitHub Issue #15. Added: 2026-11-28.
 - **FR-20 (Choice Insights):** The system SHALL tell Gemini whether each choice can be improved and SHALL show only per-choice insights that pass validation. Priority: High. Source: GitHub Issue #15. Added: 2026-11-28.
 - **FR-21 (AQI Source Toggle):** The system SHALL show whether the AQI follows the live feed or a what-if value through a two-button control that exposes its pressed side, SHALL let the user switch between them without requesting the device position, SHALL keep the number on screen when switching to what-if, and SHALL mark the live side as pending while no live value is on screen. Priority: High. Source: GitHub Issue #16. Added: 2026-11-29.
+- **FR-22 (Current Action):** The system SHALL show, next to the current reading, the schedule slot that contains the selected time of day, otherwise the next slot, otherwise the first one, always with the slot's own time and labelled "Next" or "First" when it is not current; unreadable slot times SHALL lead to the first slot. Priority: High. Source: User Story (1.5.0 interface redesign). Added: 2026-11-29.
+- **FR-23 (Severity Presentation):** The system SHALL colour the severity badge from its own level, keep the level as text, and show a severity scale built from the same thresholds as the badge. Priority: High. Source: User Story (1.5.0 interface redesign). Added: 2026-11-29.
+- **FR-24 (Last Live Reading):** In what-if mode the system SHALL show the last live reading beside the user's value only when that reading belongs to the current city. Priority: Medium. Source: User Story (1.5.0 interface redesign). Added: 2026-11-29.
+- **FR-25 (Reading Order and Wording):** The system SHALL present Air now, Do this now, Today's plan, Impact, Your home and Tools in that document order, with plain-language labels, and SHALL NOT label a time of day "Safe" in the time-of-day reading. Priority: High. Source: User Story (1.5.0 interface redesign). Added: 2026-11-29.
 
 ### 3.2 Non-Functional Requirements (NFR-01 to NFR-10)
 - **NFR-01 (Latency):** Sub-15ms offline execution; sub-1.8s Gemini Flash latency. *Details in [docs/02-hld.md](docs/02-hld.md).*
@@ -64,6 +68,8 @@ CleanAir Guardian ingests real-time localized environmental data (AQI, PM2.5, PM
 - **NFR-13 (Testability):** Automated tests SHALL NOT call any real external service. Source: GitHub Issue #13. Added: 2026-11-28.
 - **NFR-03 (Updated 2026-11-28):** Keyboard use and ARIA behaviour are tested automatically in Chromium. Colour contrast, other browsers and real screen readers are not yet verified.
 - **NFR-14 (Honest Figures):** Impact figures SHALL be presented as planning estimates with their assumptions documented. Source: GitHub Issue #15. Added: 2026-11-28.
+- **NFR-15 (Legibility and Targets):** Text SHALL reach a contrast of 4.5:1 (3:1 for large text), severity indicators 3:1, and controls 44 by 44 CSS pixels; reduced motion SHALL disable transitions. Source: User Story (1.5.0 interface redesign). Added: 2026-11-29.
+- **NFR-03 (Updated 2026-11-29):** Contrast is computed automatically in Chromium for on-screen text and all six severity levels. Other browsers and real screen readers are not yet verified.
 
 ---
 
@@ -106,6 +112,10 @@ For the exhaustive engineering specifications, reference the authoritative docum
 - **AC-21:** Choosing What-if keeps the value, reads "AQI: Manual" and discards any reading still loading; choosing Live fetches the selected location; choosing the side in use makes no request; the toggle makes no position request; Live has a dashed outline while no live value is on screen.
 - **AC-13 (Updated 2026-11-29):** The slider, number box, personas and manual links press What-if; choosing a location and live links press Live. A pasted live link is not labelled live until a reading arrives, and for a place without a feed it keeps saying there is no live feed.
 - **AC-17 (Updated 2026-11-29):** Following an in-page anchor such as the skip link keeps the household profile and its shareable address.
+- **AC-22:** With the on-device plan, "Do this now" shows the morning slot without a label at 07:30, the midday slot labelled "Next" at 10:00 and the morning slot labelled "First" at 23:00; unreadable model times show the first slot labelled "First".
+- **AC-23:** For each of the six levels the badge shows the level's text and colour, and the scale marker sits at the value on a 0 to 500 scale, staying at the end above 500.
+- **AC-24:** The last live reading appears in what-if mode for the same city and is hidden for another city, without a reading and in live mode.
+- **AC-25:** At 390 by 844 the number, level, toggle and the start of "Do this now" are visible without scrolling; at 320 by 640 the number and level are; nothing scrolls sideways at 320, 390 or 1280 pixels; the time-of-day reading says "Mixing" or "Trapped".
 
 ## 6. Out of Scope
 
@@ -122,3 +132,4 @@ For the exhaustive engineering specifications, reference the authoritative docum
 | 2026-11-28 | 1.2.1 | Fix known limitations (#14) | Updated AC-13 and AC-15; revised protection score curve, keyboard tabs and served files | Done |
 | 2026-11-28 | 1.3.0 | Make choices drive impact and advice (#15) | Added FR-18 to FR-20, NFR-14 and AC-18 to AC-20; updated NFR-03; removed unused modules | Done |
 | 2026-11-29 | 1.4.0 | AQI source toggle and shared link fixes (#16, #17) | Added FR-21 and AC-21; updated AC-13 and AC-17; fixed skip link reset | Done |
+| 2026-11-29 | 1.5.0 | Interface redesign for clarity and access | Added FR-22 to FR-25, NFR-15 and AC-22 to AC-25; updated NFR-03 | Done |
